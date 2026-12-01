@@ -34,7 +34,10 @@ SIMBAD_RESULT_WITH_VELOCITY = Table(
         "dec": [-29.865761111111112],
         "rvz_type": ["v"],
         "rvz_radvel": [519.1],
+        "rvz_radvel_prec": [1],
+        # SIMBAD derives the redshift from the velocity, and gives it no precision
         "rvz_redshift": [0.0017330329174689574],
+        "rvz_redshift_prec": MaskedColumn([0], mask=[True]),
     }
 )
 SIMBAD_RESULT_WITH_REDSHIFT = Table(
@@ -43,10 +46,22 @@ SIMBAD_RESULT_WITH_REDSHIFT = Table(
         "dec": [-29.865761111111112],
         "rvz_type": ["z"],
         "rvz_radvel": [519.1],
+        "rvz_radvel_prec": [0],
         "rvz_redshift": [0.0017330329174689574],
+        "rvz_redshift_prec": [5],
     }
 )
-EMPTY_SIMBAD_RESULT = Table(names=("ra", "dec", "rvz_type", "rvz_radvel", "rvz_redshift"))
+EMPTY_SIMBAD_RESULT = Table(
+    names=(
+        "ra",
+        "dec",
+        "rvz_type",
+        "rvz_radvel",
+        "rvz_radvel_prec",
+        "rvz_redshift",
+        "rvz_redshift_prec",
+    )
+)
 
 NED_RESULT = Table({"RA": [204.25396], "DEC": [-29.86542], "Redshift": [0.001711]})
 NED_RESULT_WITHOUT_REDSHIFT = Table(
@@ -142,7 +157,42 @@ def test_found_in_simbad_with_redshift(simbad_clients, ned, rvz_type):
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
-    assert result.radial_velocity == RadialVelocity(redshift=0.0017330329174689574)
+    # Rounded to the 5 decimal places SIMBAD gives as the redshift's precision
+    assert result.radial_velocity == RadialVelocity(redshift=0.00173)
+
+
+def test_simbad_velocity_is_rounded_to_its_precision(simbad_clients, ned):
+    cds, *_ = simbad_clients
+    simbad_result = SIMBAD_RESULT_WITH_VELOCITY.copy()
+    simbad_result["rvz_radvel"] = [519.0987]
+    cds.query_object.return_value = simbad_result
+
+    result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    # Rounded rather than truncated, which would give 519.0
+    assert result.radial_velocity == RadialVelocity(quantity=Quantity(value=519.1, unit="km/s"))
+
+
+@pytest.mark.parametrize(
+    "rvz_type, precision_column, expected",
+    [
+        ("v", "rvz_radvel_prec", RadialVelocity(quantity=Quantity(value=519.1, unit="km/s"))),
+        ("z", "rvz_redshift_prec", RadialVelocity(redshift=0.0017330329174689574)),
+    ],
+)
+def test_simbad_value_without_precision_is_not_rounded(
+    simbad_clients, ned, rvz_type, precision_column, expected
+):
+    cds, *_ = simbad_clients
+    simbad_result = SIMBAD_RESULT_WITH_REDSHIFT.copy()
+    simbad_result["rvz_type"] = [rvz_type]
+    # A masked precision has an underlying value, which must not be used to round
+    simbad_result[precision_column] = MaskedColumn([0], mask=[True])
+    cds.query_object.return_value = simbad_result
+
+    result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    assert result.radial_velocity == expected
 
 
 def test_found_in_simbad_galactic(simbad_clients, ned):

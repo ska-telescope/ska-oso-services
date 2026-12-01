@@ -9,8 +9,10 @@ from functools import cache
 from typing import NamedTuple
 
 import astropy.units as u
+import numpy as np
 import requests
 from astropy.coordinates import SkyCoord
+from astropy.table import Table
 from astroquery.exceptions import RemoteServiceError, TableParseError
 from astroquery.ipac.ned import Ned
 from astroquery.simbad import SimbadClass
@@ -102,7 +104,8 @@ def get_coordinates(
     Velocities are handled in the following way:
     Simbad - for each object, a master value is stored which will be either
     a velocity, a redshift or a cz. The function finds out which one this is and
-    stores it, with a cz stored as its redshift. The other is set to zero.
+    stores it, with a cz stored as its redshift. The other is set to zero. The value
+    is rounded to the precision (number of decimal places) SIMBAD gives for it.
     NED - only the redshift is stored as the velocity has limited precision.
     Velocity is set to zero.
 
@@ -191,13 +194,17 @@ def lookup_in_simbad(object_name: str) -> CatalogueResult | None:
     match rvz_type:
         case "z" | "c":
             radial_velocity = RadialVelocity(
-                redshift=float(_as_python_scalar(result_table_simbad["rvz_redshift"]))
+                redshift=_round_to_simbad_precision(
+                    result_table_simbad, "rvz_redshift", "rvz_redshift_prec"
+                )
             )
         case "v":
             radial_velocity = RadialVelocity(
                 quantity=(
                     u.Quantity(
-                        value=float(_as_python_scalar(result_table_simbad["rvz_radvel"])),
+                        value=_round_to_simbad_precision(
+                            result_table_simbad, "rvz_radvel", "rvz_radvel_prec"
+                        ),
                         unit=RadialVelocityUnits.KM_PER_SEC,
                     )
                 )
@@ -207,6 +214,24 @@ def lookup_in_simbad(object_name: str) -> CatalogueResult | None:
             radial_velocity = RadialVelocity()
 
     return CatalogueResult(coordinate=coordinate, radial_velocity=radial_velocity)
+
+
+def _round_to_simbad_precision(
+    result_table: Table, value_column: str, precision_column: str
+) -> float:
+    """
+    Round a SIMBAD velocity or redshift to the number of decimal places SIMBAD gives
+    as its precision. A value SIMBAD derives from another, such as the redshift of a
+    cz measurement, otherwise carries many more decimal places than were measured.
+    The value is returned as it is if SIMBAD has no precision for it.
+    """
+    value = float(_as_python_scalar(result_table[value_column]))
+    # Read the row directly: for a masked (missing) precision _as_python_scalar would
+    # return the column's underlying fill value rather than recognising it as missing
+    precision = result_table[precision_column][0]
+    if np.ma.is_masked(precision):
+        return value
+    return round(value, int(precision))
 
 
 def lookup_in_ned(object_name: str) -> CatalogueResult | None:
