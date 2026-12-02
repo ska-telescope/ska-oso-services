@@ -4,6 +4,11 @@ Changelog
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
+Unreleased
+**********
+* Updates coordinate lookups to give coordinates to the precision of the catalogue position
+* Updates SIMBAD lookups to round radial velocities and redshifts to the precision SIMBAD gives them
+
 18.0.0
 ******
 * Updated to ska-ost-osd 8.0.0, using its repository and views in place of osdmapper's own models.
