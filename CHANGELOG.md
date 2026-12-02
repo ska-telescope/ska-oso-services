@@ -8,6 +8,7 @@ Unreleased
 **********
 * Updates coordinate lookups to give coordinates to the precision of the catalogue position
 * Updates SIMBAD lookups to round radial velocities and redshifts to the precision SIMBAD gives them
+* Updates to ODA v21
 
 18.0.0
 ******
