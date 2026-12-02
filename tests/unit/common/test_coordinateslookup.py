@@ -32,6 +32,9 @@ SIMBAD_RESULT_WITH_VELOCITY = Table(
     {
         "ra": [204.25383],
         "dec": [-29.865761111111112],
+        # M83's position is given to 0.1 mas
+        "ra_prec": [9],
+        "dec_prec": [9],
         "rvz_type": ["v"],
         "rvz_radvel": [519.1],
         "rvz_radvel_prec": [1],
@@ -44,6 +47,8 @@ SIMBAD_RESULT_WITH_REDSHIFT = Table(
     {
         "ra": [204.25383],
         "dec": [-29.865761111111112],
+        "ra_prec": [9],
+        "dec_prec": [9],
         "rvz_type": ["z"],
         "rvz_radvel": [519.1],
         "rvz_radvel_prec": [0],
@@ -55,6 +60,8 @@ EMPTY_SIMBAD_RESULT = Table(
     names=(
         "ra",
         "dec",
+        "ra_prec",
+        "dec_prec",
         "rvz_type",
         "rvz_radvel",
         "rvz_radvel_prec",
@@ -73,7 +80,8 @@ NED_NOT_FOUND_ERROR = RemoteServiceError(
 )
 
 SIMBAD_ICRS_COORDINATES = ICRSCoordinates(ra_str="13:37:00.9192", dec_str="-29:51:56.740")
-NED_ICRS_COORDINATES = ICRSCoordinates(ra_str="13:37:00.9504", dec_str="-29:51:55.512")
+# NED gives positions to 5 decimal places of a degree, so to 0.001s and 0.01"
+NED_ICRS_COORDINATES = ICRSCoordinates(ra_str="13:37:00.950", dec_str="-29:51:55.51")
 
 TEST_TARGET_WITH_VELOCITY = Target(
     name="M83",
@@ -202,6 +210,79 @@ def test_found_in_simbad_galactic(simbad_clients, ned):
     result = get_coordinates("M83", ReferenceFrame.galactic)
 
     assert result.reference_coordinate == GalacticCoordinates(l=314.5835776, b=31.9726999)
+
+
+@pytest.mark.parametrize(
+    "ra_prec, dec_prec, expected_icrs, expected_galactic",
+    [
+        # 0.01"
+        (
+            7,
+            7,
+            ICRSCoordinates(ra_str="13:37:00.919", dec_str="-29:51:56.74"),
+            GalacticCoordinates(l=314.583578, b=31.9727),
+        ),
+        # 1", as for many X-ray positions
+        (
+            5,
+            5,
+            ICRSCoordinates(ra_str="13:37:00.9", dec_str="-29:51:57"),
+            GalacticCoordinates(l=314.5836, b=31.9727),
+        ),
+        # 1', which whole seconds are the coarsest coordinates given to
+        (
+            3,
+            3,
+            ICRSCoordinates(ra_str="13:37:01", dec_str="-29:51:57"),
+            GalacticCoordinates(l=314.58, b=31.97),
+        ),
+        # Galactic coordinates combine both, so are given to the coarser of the two
+        (
+            9,
+            5,
+            ICRSCoordinates(ra_str="13:37:00.9192", dec_str="-29:51:57"),
+            GalacticCoordinates(l=314.5836, b=31.9727),
+        ),
+    ],
+)
+def test_simbad_position_is_given_to_its_precision(
+    simbad_clients, ned, ra_prec, dec_prec, expected_icrs, expected_galactic
+):
+    cds, *_ = simbad_clients
+    simbad_result = SIMBAD_RESULT_WITH_VELOCITY.copy()
+    simbad_result["ra_prec"] = [ra_prec]
+    simbad_result["dec_prec"] = [dec_prec]
+    cds.query_object.return_value = simbad_result
+
+    icrs = get_coordinates("M83", ReferenceFrame.equatorial).reference_coordinate
+    galactic = get_coordinates("M83", ReferenceFrame.galactic).reference_coordinate
+
+    assert icrs == expected_icrs
+    assert galactic == expected_galactic
+
+
+def test_simbad_position_without_precision_is_given_to_the_most_precision(simbad_clients, ned):
+    cds, *_ = simbad_clients
+    simbad_result = SIMBAD_RESULT_WITH_VELOCITY.copy()
+    # A masked precision has an underlying value, which must not be used
+    simbad_result["ra_prec"] = MaskedColumn([0], mask=[True])
+    simbad_result["dec_prec"] = MaskedColumn([0], mask=[True])
+    cds.query_object.return_value = simbad_result
+
+    result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    assert result.reference_coordinate == SIMBAD_ICRS_COORDINATES
+
+
+def test_found_in_ned_galactic(simbad_clients, ned):
+    cds, *_ = simbad_clients
+    cds.query_object.return_value = EMPTY_SIMBAD_RESULT
+    ned.query_object.return_value = NED_RESULT
+
+    result = get_coordinates("M83", ReferenceFrame.galactic)
+
+    # To the 5 decimal places of a degree NED gives positions to
+    assert result.reference_coordinate == GalacticCoordinates(l=314.58379, b=31.97301)
 
 
 def test_not_found_in_simbad_found_in_ned(simbad_clients, ned):
@@ -388,7 +469,7 @@ def test_simbad_query_times_out(mock_add_votable_fields, server, sent_requests):
     with pytest.raises((DALAccessError, requests.RequestException)):
         client.query_object("M83")
 
-    mock_add_votable_fields.assert_called_once_with("velocity")
+    mock_add_votable_fields.assert_called_once_with("velocity", "ra_prec", "dec_prec")
     # Each client queries its own server, including mirrors astroquery doesn't list
     assert sent_requests == [(f"https://{server}/simbad/sim-tap/sync", CATALOGUE_TIMEOUT_S)]
 
