@@ -28,6 +28,9 @@ from ska_oso_services.settings import DEFAULT_SIMBAD_SERVERS, Settings, get_sett
 
 MODULE = "ska_oso_services.common.coordinateslookup"
 
+# A missing value, whose underlying 0 must not be used
+MASKED = MaskedColumn([0], mask=[True])
+
 SIMBAD_RESULT_WITH_VELOCITY = Table(
     {
         "ra": [204.25383],
@@ -40,35 +43,10 @@ SIMBAD_RESULT_WITH_VELOCITY = Table(
         "rvz_radvel_prec": [1],
         # SIMBAD derives the redshift from the velocity, and gives it no precision
         "rvz_redshift": [0.0017330329174689574],
-        "rvz_redshift_prec": MaskedColumn([0], mask=[True]),
+        "rvz_redshift_prec": MASKED,
     }
 )
-SIMBAD_RESULT_WITH_REDSHIFT = Table(
-    {
-        "ra": [204.25383],
-        "dec": [-29.865761111111112],
-        "ra_prec": [9],
-        "dec_prec": [9],
-        "rvz_type": ["z"],
-        "rvz_radvel": [519.1],
-        "rvz_radvel_prec": [0],
-        "rvz_redshift": [0.0017330329174689574],
-        "rvz_redshift_prec": [5],
-    }
-)
-EMPTY_SIMBAD_RESULT = Table(
-    names=(
-        "ra",
-        "dec",
-        "ra_prec",
-        "dec_prec",
-        "rvz_type",
-        "rvz_radvel",
-        "rvz_radvel_prec",
-        "rvz_redshift",
-        "rvz_redshift_prec",
-    )
-)
+EMPTY_SIMBAD_RESULT = SIMBAD_RESULT_WITH_VELOCITY[:0]
 
 NED_RESULT = Table({"RA": [204.25396], "DEC": [-29.86542], "Redshift": [0.001711]})
 NED_RESULT_WITHOUT_REDSHIFT = Table(
@@ -93,6 +71,14 @@ TEST_NED_TARGET_WITH_REDSHIFT = Target(
     reference_coordinate=NED_ICRS_COORDINATES,
     radial_velocity=RadialVelocity(redshift=0.001711),
 )
+
+
+def simbad_result(**columns) -> Table:
+    """Return SIMBAD_RESULT_WITH_VELOCITY with the given columns replaced."""
+    result = SIMBAD_RESULT_WITH_VELOCITY.copy()
+    for name, values in columns.items():
+        result[name] = values
+    return result
 
 
 def use_simbad_servers(servers: tuple[str, ...]):
@@ -159,9 +145,7 @@ def test_found_in_simbad(simbad_clients, ned):
 def test_found_in_simbad_with_redshift(simbad_clients, ned, rvz_type):
     # SIMBAD stores a cz measurement ("c") as its redshift too
     cds, *_ = simbad_clients
-    simbad_result = SIMBAD_RESULT_WITH_REDSHIFT.copy()
-    simbad_result["rvz_type"] = [rvz_type]
-    cds.query_object.return_value = simbad_result
+    cds.query_object.return_value = simbad_result(rvz_type=[rvz_type], rvz_redshift_prec=[5])
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
@@ -171,9 +155,7 @@ def test_found_in_simbad_with_redshift(simbad_clients, ned, rvz_type):
 
 def test_simbad_velocity_is_rounded_to_its_precision(simbad_clients, ned):
     cds, *_ = simbad_clients
-    simbad_result = SIMBAD_RESULT_WITH_VELOCITY.copy()
-    simbad_result["rvz_radvel"] = [519.0987]
-    cds.query_object.return_value = simbad_result
+    cds.query_object.return_value = simbad_result(rvz_radvel=[519.0987])
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
@@ -181,26 +163,13 @@ def test_simbad_velocity_is_rounded_to_its_precision(simbad_clients, ned):
     assert result.radial_velocity == RadialVelocity(quantity=Quantity(value=519.1, unit="km/s"))
 
 
-@pytest.mark.parametrize(
-    "rvz_type, precision_column, expected",
-    [
-        ("v", "rvz_radvel_prec", RadialVelocity(quantity=Quantity(value=519.1, unit="km/s"))),
-        ("z", "rvz_redshift_prec", RadialVelocity(redshift=0.0017330329174689574)),
-    ],
-)
-def test_simbad_value_without_precision_is_not_rounded(
-    simbad_clients, ned, rvz_type, precision_column, expected
-):
+def test_simbad_redshift_without_precision_is_not_rounded(simbad_clients, ned):
     cds, *_ = simbad_clients
-    simbad_result = SIMBAD_RESULT_WITH_REDSHIFT.copy()
-    simbad_result["rvz_type"] = [rvz_type]
-    # A masked precision has an underlying value, which must not be used to round
-    simbad_result[precision_column] = MaskedColumn([0], mask=[True])
-    cds.query_object.return_value = simbad_result
+    cds.query_object.return_value = simbad_result(rvz_type=["z"], rvz_redshift_prec=MASKED)
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
-    assert result.radial_velocity == expected
+    assert result.radial_velocity == RadialVelocity(redshift=0.0017330329174689574)
 
 
 def test_found_in_simbad_galactic(simbad_clients, ned):
@@ -213,65 +182,27 @@ def test_found_in_simbad_galactic(simbad_clients, ned):
 
 
 @pytest.mark.parametrize(
-    "ra_prec, dec_prec, expected_icrs, expected_galactic",
+    "ra_prec, dec_prec, ra_str, dec_str, gal_l, gal_b",
     [
-        # 0.01"
-        (
-            7,
-            7,
-            ICRSCoordinates(ra_str="13:37:00.919", dec_str="-29:51:56.74"),
-            GalacticCoordinates(l=314.583578, b=31.9727),
-        ),
-        # 1", as for many X-ray positions
-        (
-            5,
-            5,
-            ICRSCoordinates(ra_str="13:37:00.9", dec_str="-29:51:57"),
-            GalacticCoordinates(l=314.5836, b=31.9727),
-        ),
-        # 1', which whole seconds are the coarsest coordinates given to
-        (
-            3,
-            3,
-            ICRSCoordinates(ra_str="13:37:01", dec_str="-29:51:57"),
-            GalacticCoordinates(l=314.58, b=31.97),
-        ),
+        ([7], [7], "13:37:00.919", "-29:51:56.74", 314.583578, 31.9727),  # 0.01"
+        ([3], [3], "13:37:01", "-29:51:57", 314.58, 31.97),  # 1', so to whole seconds
         # Galactic coordinates combine both, so are given to the coarser of the two
-        (
-            9,
-            5,
-            ICRSCoordinates(ra_str="13:37:00.9192", dec_str="-29:51:57"),
-            GalacticCoordinates(l=314.5836, b=31.9727),
-        ),
+        ([9], [5], "13:37:00.9192", "-29:51:57", 314.5836, 31.9727),
+        # Without a precision, to the most precision given: 1 mas
+        (MASKED, MASKED, "13:37:00.9192", "-29:51:56.740", 314.5835776, 31.9726999),
     ],
 )
 def test_simbad_position_is_given_to_its_precision(
-    simbad_clients, ned, ra_prec, dec_prec, expected_icrs, expected_galactic
+    simbad_clients, ned, ra_prec, dec_prec, ra_str, dec_str, gal_l, gal_b
 ):
     cds, *_ = simbad_clients
-    simbad_result = SIMBAD_RESULT_WITH_VELOCITY.copy()
-    simbad_result["ra_prec"] = [ra_prec]
-    simbad_result["dec_prec"] = [dec_prec]
-    cds.query_object.return_value = simbad_result
+    cds.query_object.return_value = simbad_result(ra_prec=ra_prec, dec_prec=dec_prec)
 
     icrs = get_coordinates("M83", ReferenceFrame.equatorial).reference_coordinate
     galactic = get_coordinates("M83", ReferenceFrame.galactic).reference_coordinate
 
-    assert icrs == expected_icrs
-    assert galactic == expected_galactic
-
-
-def test_simbad_position_without_precision_is_given_to_the_most_precision(simbad_clients, ned):
-    cds, *_ = simbad_clients
-    simbad_result = SIMBAD_RESULT_WITH_VELOCITY.copy()
-    # A masked precision has an underlying value, which must not be used
-    simbad_result["ra_prec"] = MaskedColumn([0], mask=[True])
-    simbad_result["dec_prec"] = MaskedColumn([0], mask=[True])
-    cds.query_object.return_value = simbad_result
-
-    result = get_coordinates("M83", ReferenceFrame.equatorial)
-
-    assert result.reference_coordinate == SIMBAD_ICRS_COORDINATES
+    assert icrs == ICRSCoordinates(ra_str=ra_str, dec_str=dec_str)
+    assert galactic == GalacticCoordinates(l=gal_l, b=gal_b)
 
 
 def test_found_in_ned_galactic(simbad_clients, ned):

@@ -56,20 +56,15 @@ DEFAULT_CATALOGUES = (Catalogue.simbad, Catalogue.ned)
 
 
 class PositionPrecision(NamedTuple):
-    """
-    The number of decimal places a position is given to: in the seconds of its right
-    ascension and declination, and in its galactic coordinates in degrees.
-    """
+    """The number of decimal places to give each coordinate to."""
 
     ra_seconds: int
     dec_arcseconds: int
     galactic_degrees: int
 
 
-# The most decimal places a position is given to, and the precision used when a
-# catalogue doesn't give one: 0.0001s of right ascension and 0.001" of declination
-# are both about 1 mas
-MAX_POSITION_PRECISION = PositionPrecision(ra_seconds=4, dec_arcseconds=3, galactic_degrees=7)
+# SIMBAD's precision code for 1 mas, the most precision a position is given to
+MAX_SIMBAD_PRECISION_CODE = 8
 
 # NED gives positions to 5 decimal places of a degree, which is 0.0024s of right
 # ascension and 0.036" of declination
@@ -90,7 +85,13 @@ CatalogueLookup = Callable[[str], CatalogueResult | None]
 
 
 def _as_python_scalar(value):
-    """Convert table/array-like values to plain Python scalars where possible."""
+    """
+    Convert table/array-like values to plain Python scalars where possible, or None
+    if the value is masked (missing).
+    """
+    if np.ma.is_masked(value):
+        return None
+
     if isinstance(value, (str, int, float)):
         return value
 
@@ -124,7 +125,7 @@ def get_coordinates(
     A catalogue that is unavailable is skipped.
 
     Coordinates are given to the precision the catalogue gives the position to, up to
-    MAX_POSITION_PRECISION.
+    1 mas.
 
     Velocities are handled in the following way:
     Simbad - for each object, a master value is stored which will be either
@@ -191,7 +192,6 @@ def get_catalogue_lookup(catalogue: Catalogue) -> CatalogueLookup:
             return lookup_in_simbad
         case Catalogue.ned:
             return lookup_in_ned
-    raise ValueError(f"No lookup available for catalogue {catalogue}")
 
 
 def lookup_in_simbad(object_name: str) -> CatalogueResult | None:
@@ -223,17 +223,13 @@ def lookup_in_simbad(object_name: str) -> CatalogueResult | None:
     match rvz_type:
         case "z" | "c":
             radial_velocity = RadialVelocity(
-                redshift=_round_to_simbad_precision(
-                    result_table_simbad, "rvz_redshift", "rvz_redshift_prec"
-                )
+                redshift=_round_to_simbad_precision(result_table_simbad, "rvz_redshift")
             )
         case "v":
             radial_velocity = RadialVelocity(
                 quantity=(
                     u.Quantity(
-                        value=_round_to_simbad_precision(
-                            result_table_simbad, "rvz_radvel", "rvz_radvel_prec"
-                        ),
+                        value=_round_to_simbad_precision(result_table_simbad, "rvz_radvel"),
                         unit=RadialVelocityUnits.KM_PER_SEC,
                     )
                 )
@@ -251,59 +247,37 @@ def lookup_in_simbad(object_name: str) -> CatalogueResult | None:
 
 def _simbad_position_precision(result_table: Table) -> PositionPrecision:
     """
-    Return the precision of a SIMBAD position, from the precision codes SIMBAD gives
-    its right ascension and declination. A code of 5 is 1", 6 is 0.1", 7 is 0.01" and
-    so on, with lower codes coarser than 1". As SIMBAD itself displays a position, the
-    declination's arcseconds are given to (code - 5) decimal places, the right
-    ascension's seconds to one more as they are 15 times larger, and galactic
-    coordinates to (code - 1) decimal places of a degree.
-
-    The precision is limited to between whole seconds and MAX_POSITION_PRECISION, and
-    is MAX_POSITION_PRECISION if SIMBAD has no precision for the position.
+    Return the precision of a SIMBAD position, as SIMBAD itself displays it, from the
+    precision codes SIMBAD gives its right ascension and declination: a code of 5 is
+    1", 6 is 0.1" and so on, with lower codes coarser than 1".
     """
-    ra_code = _simbad_int_or_none(result_table, "ra_prec")
-    dec_code = _simbad_int_or_none(result_table, "dec_prec")
+    ra_code = _as_python_scalar(result_table["ra_prec"])
+    dec_code = _as_python_scalar(result_table["dec_prec"])
     if ra_code is None or dec_code is None:
-        return MAX_POSITION_PRECISION
+        ra_code = dec_code = MAX_SIMBAD_PRECISION_CODE
+    ra_code = min(ra_code, MAX_SIMBAD_PRECISION_CODE)
+    dec_code = min(dec_code, MAX_SIMBAD_PRECISION_CODE)
 
     return PositionPrecision(
-        ra_seconds=_limit_decimal_places(ra_code - 4, MAX_POSITION_PRECISION.ra_seconds),
-        dec_arcseconds=_limit_decimal_places(dec_code - 5, MAX_POSITION_PRECISION.dec_arcseconds),
-        # Galactic coordinates combine both, so take the coarser of the two
-        galactic_degrees=_limit_decimal_places(
-            min(ra_code, dec_code) - 1, MAX_POSITION_PRECISION.galactic_degrees
-        ),
+        # A second of right ascension is 15", so it is given to one more decimal place
+        ra_seconds=max(ra_code - 4, 0),
+        dec_arcseconds=max(dec_code - 5, 0),
+        # Galactic coordinates combine both, so are given to the coarser of the two
+        galactic_degrees=max(min(ra_code, dec_code) - 1, 0),
     )
 
 
-def _limit_decimal_places(decimal_places: int, most: int) -> int:
-    return min(max(decimal_places, 0), most)
-
-
-def _round_to_simbad_precision(
-    result_table: Table, value_column: str, precision_column: str
-) -> float:
+def _round_to_simbad_precision(result_table: Table, column: str) -> float:
     """
     Round a SIMBAD velocity or redshift to the number of decimal places SIMBAD gives
     as its precision. A value SIMBAD derives from another, such as the redshift of a
     cz measurement, otherwise carries many more decimal places than were measured.
-    The value is returned as it is if SIMBAD has no precision for it.
     """
-    value = float(_as_python_scalar(result_table[value_column]))
-    precision = _simbad_int_or_none(result_table, precision_column)
+    value = float(_as_python_scalar(result_table[column]))
+    precision = _as_python_scalar(result_table[f"{column}_prec"])
     if precision is None:
         return value
     return round(value, precision)
-
-
-def _simbad_int_or_none(result_table: Table, column: str) -> int | None:
-    """Return a SIMBAD integer value, or None if SIMBAD doesn't have one."""
-    # Read the row directly: for a masked (missing) value _as_python_scalar would
-    # return the column's underlying fill value rather than recognising it as missing
-    value = result_table[column][0]
-    if np.ma.is_masked(value):
-        return None
-    return int(value)
 
 
 def lookup_in_ned(object_name: str) -> CatalogueResult | None:
@@ -328,12 +302,8 @@ def lookup_in_ned(object_name: str) -> CatalogueResult | None:
     )
 
     # For NED we only take the redshift
-    if hasattr(result_table_ned["Redshift"], "mask") and result_table_ned["Redshift"].mask[0]:
-        radial_velocity = RadialVelocity(redshift=0)
-    else:
-        radial_velocity = RadialVelocity(
-            redshift=float(_as_python_scalar(result_table_ned["Redshift"][0]))
-        )
+    redshift = _as_python_scalar(result_table_ned["Redshift"][0])
+    radial_velocity = RadialVelocity(redshift=0 if redshift is None else float(redshift))
 
     return CatalogueResult(
         coordinate=coordinate,
@@ -388,7 +358,8 @@ def _sky_coord_to_pdm_icrs(sky_coord: SkyCoord, precision: PositionPrecision) ->
 def _sky_coord_to_pdm_gal(
     sky_coord: SkyCoord, precision: PositionPrecision
 ) -> GalacticCoordinates:
+    galactic = sky_coord.galactic
     return GalacticCoordinates(
-        l=round(float(sky_coord.galactic.l.deg), precision.galactic_degrees),
-        b=round(float(sky_coord.galactic.b.deg), precision.galactic_degrees),
+        l=round(float(galactic.l.deg), precision.galactic_degrees),
+        b=round(float(galactic.b.deg), precision.galactic_degrees),
     )
