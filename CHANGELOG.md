@@ -4,7 +4,7 @@ Changelog
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](http://semver.org/).
 
-Unreleased
+18.1.0
 **********
 * Updates coordinate lookups to give coordinates to the precision of the catalogue position
 * Updates SIMBAD lookups to round radial velocities and redshifts to the precision SIMBAD gives them
