@@ -2554,22 +2554,21 @@ wheels = [
 
 [[package]]
 name = "ska-db-oda"
-version = "20.0.1"
+version = "21.0.1"
 source = { registry = "https://artefact.skao.int/repository/pypi-internal/simple" }
 dependencies = [
     { name = "fire" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "python-dateutil" },
     { name = "requests" },
     { name = "ska-oso-pdm" },
     { name = "ska-ser-logging" },
     { name = "ska-ser-skuid" },
     { name = "sqlalchemy", extra = ["postgresql-psycopg"] },
 ]
-sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/20.0.1/ska_db_oda-20.0.1.tar.gz", hash = "sha256:b0b8dda843a541cff8f68f71467e3f10d17f63d360832fe7f313032f65d0cd91", size = 127805, upload-time = "2026-11-19T12:47:44.559Z" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/21.0.1/ska_db_oda-21.0.1.tar.gz", hash = "sha256:6c6b78d7f2558daee2960242c9a082c7cd41f1daba788c887934559f7d8a1d1d", size = 133939, upload-time = "2026-12-01T13:37:58.531Z" }
 wheels = [
-    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/20.0.1/ska_db_oda-20.0.1-py3-none-any.whl", hash = "sha256:dd7708cfd011a1a109f74340b898ce3665446bb5985c93f2046e798e7d29153e", size = 46209, upload-time = "2026-11-19T12:47:44.174Z" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/21.0.1/ska_db_oda-21.0.1-py3-none-any.whl", hash = "sha256:1a8528114d204c590d64a042fb9b955683ead6e24988d95ee076a7a458dbcb33", size = 44433, upload-time = "2026-12-01T13:37:58.097Z" },
 ]
 
 [[package]]
@@ -2646,7 +2645,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.15,<3.0" },
     { name = "python-dateutil", specifier = ">=2.9,<3.0" },
     { name = "ska-aaa-authhelpers", specifier = ">=2.0.2,<3.0.0" },
-    { name = "ska-db-oda", specifier = ">=20.0.0,<21.0.0" },
+    { name = "ska-db-oda", specifier = ">=21.0.1,<22.0.0" },
     { name = "ska-ost-osd", specifier = ">=8.0.0,<9.0.0" },
     { name = "ska-ser-logging", specifier = ">=0.4.3,<0.5.0" },
     { name = "ska-ser-skuid", specifier = ">=6.0.0,<7.0.0" },
@@ -2695,9 +2694,9 @@ dependencies = [
     { name = "requests" },
     { name = "schema" },
 ]
-sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-schemas/1.43.1/ska_schemas-1.43.1.tar.gz", hash = "sha256:d46b2219ea7da780f35427575d52898b16c8d2c6423504207e74e8675b4a6513", size = 0, upload-time = "2026-11-02T13:18:32.614Z" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-schemas/1.43.1/ska_schemas-1.43.1.tar.gz", hash = "sha256:d46b2219ea7da780f35427575d52898b16c8d2c6423504207e74e8675b4a6513", size = 150124, upload-time = "2026-11-02T13:18:32.614Z" }
 wheels = [
-    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-schemas/1.43.1/ska_schemas-1.43.1-py3-none-any.whl", hash = "sha256:8e71643e36b6bdabe214ec3056c91ad91510b2b269b3fefec52053a1c385a7fb", size = 0, upload-time = "2026-11-02T13:18:32.427Z" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-schemas/1.43.1/ska_schemas-1.43.1-py3-none-any.whl", hash = "sha256:8e71643e36b6bdabe214ec3056c91ad91510b2b269b3fefec52053a1c385a7fb", size = 229815, upload-time = "2026-11-02T13:18:32.427Z" },
 ]
 
 [[package]]

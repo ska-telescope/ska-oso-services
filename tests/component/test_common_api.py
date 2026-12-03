@@ -32,8 +32,9 @@ from . import OSO_SERVICES_URL
                 },
                 "reference_coordinate": {
                     "kind": "icrs",
-                    "ra_str": "00:24:05.3590",
-                    "dec_str": "-72:04:53.200",
+                    # To the 0.01" precision SIMBAD gives 47 Tuc's position
+                    "ra_str": "00:24:05.359",
+                    "dec_str": "-72:04:53.20",
                     "pm_ra": 0.0,
                     "pm_dec": 0.0,
                     "parallax": 0.0,
@@ -64,8 +65,8 @@ from . import OSO_SERVICES_URL
                 },
                 "reference_coordinate": {
                     "kind": "galactic",
-                    "l": 305.8953327,
-                    "b": -44.8891135,
+                    "l": 305.895333,
+                    "b": -44.889114,
                     "pm_l": 0.0,
                     "pm_b": 0.0,
                     "epoch": 2000.0,
@@ -96,8 +97,9 @@ from . import OSO_SERVICES_URL
                 },
                 "reference_coordinate": {
                     "kind": "icrs",
-                    "ra_str": "00:42:44.3300",
-                    "dec_str": "41:16:07.500",
+                    # To the 0.01" precision SIMBAD gives M31's position
+                    "ra_str": "00:42:44.330",
+                    "dec_str": "41:16:07.50",
                     "pm_ra": 0.0,
                     "pm_dec": 0.0,
                     "parallax": 0.0,
@@ -174,7 +176,7 @@ from . import OSO_SERVICES_URL
                     "quantity": {"value": 0.0, "unit": "km / s"},
                     "definition": "RADIO",
                     "reference_frame": "LSRK",
-                    "redshift": 0.35262728323872644,
+                    "redshift": 0.35263,
                 },
             },
         ),
