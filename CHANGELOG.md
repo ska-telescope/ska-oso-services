@@ -10,6 +10,43 @@ Unreleased
 * Adds an `issues` list of validation warnings to the `GET /odt/configuration` response, e.g. ITF allowed stations that are not in the OSD receptors of the `Low_ITF` subarray.
 * The `receptors` of the `Low_ITF` subarray in the `GET /odt/configuration` response also include any ITF allowed stations missing from the OSD, so a mismatch does not prevent them being selected.
 
+18.1.0
+******
+* Updates coordinate lookups to give coordinates to the precision of the catalogue position
+* Updates SIMBAD lookups to round radial velocities and redshifts to the precision SIMBAD gives them
+* Updates to ODA v21
+
+18.0.0
+******
+* Updated to ska-ost-osd 8.0.0, using its repository and views in place of osdmapper's own models.
+* Adds SIMBAD's IDIA mirror (`simbad.idia.ac.za`) for coordinate lookups, tried after the CDS server and Harvard mirror by default
+* Adds the `rest.simbadServers` Helm value (environment variable `SIMBAD_SERVERS`) to set the SIMBAD servers and the order they are tried in.
+* Adds the `global.oso.osd_tmdata` Helm value (environment variable `OSD_TMDATA`) to read the OSD's tmdata from other TMData sources
+* [BREAKING] `GET /prsls/osd/{cycle_id}` now takes the cycle's ID rather than its number 
+* `GET /visibility` and `render_svg` now default `min_elevation_deg` to the array's minimum elevation in the OSD, currently 15° for Mid and 45° for Low, instead of 20° for both
+
+17.2.2
+******
+* [BUGFIX] Update ska-db-oda chart to 20.0.1 which exposes the `adoptExisting` fix on the `PGDBInstance`
+
+17.2.1
+******
+* [BUGFIX] fixed station bandwidth validation that was failing due to the move to 0-based ``substation_id`` values
+
+17.2.0
+******
+* [BUGFIX] `GET /coordinates` no longer fails when CDS is down. VizieR is no longer searched.
+* SIMBAD velocities stored as cz are now returned as a redshift rather than zero.
+* Updates to ODA v20.0.0 with SQLAlchemy. Makes use of new functionality to improve querying like the project-view API
+
+17.1.2
+******
+* Update telmodel-client to 1.31.0 to address SKB-1644.
+
+17.1.1
+******
+* Update Docker base images to `ska-build-python-ubuntu26:1.1.2` and `ska-python-ubuntu26:1.1.2` (BTN-3551)
+
 17.1.0
 ******
 * Target 19.6.0 or later release of the ODA (28.3.0 of the PDM) to pick up the new pst-metrics
@@ -18,7 +55,7 @@ Unreleased
 ******
 * [BUGFIX] `GET /pht/prsls/osd/cycles` no longer fails when the OSD main branch lists a cycle that is not in the pinned OSD release
 * Adds Role.INTERNAL to roles authorised to access services
-* Introduce a `min_elevation_deg` parameter in `render_svg`. 
+* Introduce a `min_elevation_deg` parameter in `render_svg`.
 * Adds `/sbds/{sbd_id}?version={version}` API to query a specific SBDefinition version
 
 

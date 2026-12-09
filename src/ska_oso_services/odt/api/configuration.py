@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter
 from ska_aaa_authhelpers import Role
+from ska_ost_osd.osd.views.odt import LowSubarray, Subarray
 
 from ska_oso_services.common.auth import Permissions, Scope
 from ska_oso_services.common.itfmapper import SubarrayDetail, get_itf_subarrays
@@ -9,10 +10,8 @@ from ska_oso_services.common.osdmapper import (
     LOW_ITF_ARRAY_ASSEMBLY,
     Configuration,
     LowCapability,
-    LowSubarray,
     MidCapability,
     Receptor,
-    Subarray,
     configuration_from_osd,
 )
 from ska_oso_services.validation.model import ValidationIssue, ValidationIssueType

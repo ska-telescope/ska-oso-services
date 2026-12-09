@@ -82,3 +82,16 @@ The ODA connection is configured these environment variables and corresponding H
      - Optional - if not set, or the source cannot be reached, the ITF stations are not added to the Low_ITF subarray receptors, and its capability receptors are labelled by their ids
      - ``global.oso.low_itf_tmdata``
      - Optional - default: ``gitlab://gitlab.com/ska-telescope/aiv/ska-low-itf?main#tmdata``
+   * - OSD_TMDATA
+     - Comma-separated TMData sources the OSD data is read from, e.g. a commit published to the CAR:
+       ``car:ost/ska-ost-osd?~<commit SHA>#tmdata``. It is read once on startup, so a change, or new
+       data published for OSD main, needs a restart.
+     - Optional - default: ``car:ost/ska-ost-osd?main#tmdata``, OSD main as published to the CAR
+     - ``global.oso.osd_tmdata`` (a list)
+     - Optional - default: ``[]``, so the application default is used
+   * - SIMBAD_SERVERS
+     - Comma-separated SIMBAD servers that target coordinates are looked up in, tried in order until one can be reached.
+       Any SIMBAD mirror that serves TAP at ``/simbad/sim-tap`` can be used.
+     - Optional - default: ``simbad.cds.unistra.fr,simbad.harvard.edu,simbad.idia.ac.za``
+     - ``rest.simbadServers`` (a list)
+     - Optional - default: IDIA's mirror first, then CDS and Harvard, while the CDS server is unavailable

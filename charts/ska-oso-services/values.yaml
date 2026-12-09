@@ -10,6 +10,10 @@ global:
     # The TMData source URL for SDP Script data used by oso-services and oso-scripting to
     # retrieve compatible script version and script parameter information
     sdp_tmdata: "car://gitlab.com/ska-telescope/sdp/ska-sdp-script?master#tmdata"
+    # The TMData sources for the OSD data used by oso-services. If empty, oso-services reads
+    # OSD main from the CAR ("car:ost/ska-ost-osd?main#tmdata"). Set this to pin a commit
+    # published to the CAR, e.g. ["car:ost/ska-ost-osd?~<commit SHA>#tmdata"]
+    osd_tmdata: []
     # The TMData source URL for the SKA Low ITF array station data. 
     #Note: This data is not published to the CAR hence the gitlab:// URL.
     # Set to an empty string to omit the ITF subarrays from the configuration.
@@ -53,6 +57,14 @@ rest:
     - "test:pht"
     - "test:odt"
     - "api://e4d6bb9b-cdd0-46c4-b30a-d045091b501b"
+  # The SIMBAD servers target coordinates are looked up in, tried in order until one
+  # can be reached. IDIA's mirror in South Africa is first for now, as the CDS server
+  # is unavailable. If empty, the application's default is used: CDS, then the
+  # Harvard and IDIA mirrors.
+  simbadServers:
+    - "simbad.idia.ac.za"
+    - "simbad.cds.unistra.fr"
+    - "simbad.harvard.edu"
   logLevel: INFO
   enabled: true
   engineeringApiEnabled: true
