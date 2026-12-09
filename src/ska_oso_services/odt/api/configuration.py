@@ -8,7 +8,11 @@ from ska_oso_services.common.itfmapper import SubarrayDetail, get_itf_subarrays
 from ska_oso_services.common.osdmapper import (
     LOW_ITF_ARRAY_ASSEMBLY,
     Configuration,
+    LowCapability,
     LowSubarray,
+    MidCapability,
+    Receptor,
+    Subarray,
     configuration_from_osd,
 )
 from ska_oso_services.validation.model import ValidationIssue, ValidationIssueType
@@ -28,75 +32,115 @@ def configuration_get() -> Configuration:
     LOGGER.debug("GET /configuration")
     configuration = configuration_from_osd()
     # The OSD configuration is cached, whereas the ITF subarray details can be
-    # reloaded, so they are attached to the Low_ITF subarray on each request.
-    subarrays, issues = _with_itf_subarray_details(configuration, get_itf_subarrays())
+    # reloaded, so they are applied to the Low_ITF subarray on each request.
+    itf_subarrays = get_itf_subarrays()
+    issues = _stations_not_in_receptors(configuration, itf_subarrays)
     if issues:
         # The ITF data may have been corrected since it was loaded, so check
         # again (at most once per retry interval) before reporting the issues
-        subarrays, issues = _with_itf_subarray_details(
-            configuration, get_itf_subarrays(refresh=True)
+        itf_subarrays = get_itf_subarrays(refresh=True)
+        issues = _stations_not_in_receptors(configuration, itf_subarrays)
+
+    itf_stations = [station for detail in itf_subarrays for station in detail.allowed_stations]
+    itf_labels = {station.id: station.label for station in itf_stations}
+    low_subarrays = [
+        (
+            _with_itf_stations_in_receptors(subarray, [station.id for station in itf_stations])
+            if subarray.name == LOW_ITF_ARRAY_ASSEMBLY
+            else subarray
         )
+        for subarray in configuration.ska_low.subarrays
+    ]
 
     return configuration.model_copy(
         update={
-            "ska_low": configuration.ska_low.model_copy(update={"subarrays": subarrays}),
+            "ska_mid": configuration.ska_mid.model_copy(
+                update={
+                    "capabilities": [
+                        _as_capability(subarray, MidCapability)
+                        for subarray in configuration.ska_mid.subarrays
+                    ]
+                }
+            ),
+            "ska_low": configuration.ska_low.model_copy(
+                update={
+                    "subarrays": low_subarrays,
+                    "capabilities": [
+                        _as_capability(
+                            subarray,
+                            LowCapability,
+                            itf_labels if subarray.name == LOW_ITF_ARRAY_ASSEMBLY else {},
+                        )
+                        for subarray in low_subarrays
+                    ],
+                }
+            ),
             "issues": configuration.issues + issues,
         }
     )
 
 
-def _with_itf_subarray_details(
-    configuration: Configuration, subarray_details: list[SubarrayDetail]
-) -> tuple[list[LowSubarray], list[ValidationIssue]]:
-    subarrays = []
-    issues = []
-    for index, subarray in enumerate(configuration.ska_low.subarrays):
-        if subarray.name != LOW_ITF_ARRAY_ASSEMBLY:
-            subarrays.append(subarray)
-            continue
-        low_itf = subarray.model_copy(update={"subarray_details": subarray_details or None})
-        # Checked against the OSD receptors, before any ITF stations are added to them
-        issues.extend(_stations_not_in_receptors(low_itf, f"$.ska_low.subarrays[{index}]"))
-        subarrays.append(_with_itf_stations_in_receptors(low_itf))
-    return subarrays, issues
+def _as_capability(
+    subarray: Subarray,
+    capability_type: type[MidCapability] | type[LowCapability],
+    labels: dict[str | int, str] | None = None,
+) -> MidCapability | LowCapability:
+    """
+    Duplicates the subarray with each receptor id given alongside its label.
+    Only the ITF stations have labels, so any other receptor is labelled by its id.
+    """
+    labels = labels or {}
+    return capability_type(
+        **subarray.model_dump(exclude={"receptors"}),
+        receptors=[
+            Receptor(id=receptor, label=labels.get(receptor, str(receptor)))
+            for receptor in subarray.receptors
+        ],
+    )
 
 
-def _with_itf_stations_in_receptors(subarray: LowSubarray) -> LowSubarray:
+def _with_itf_stations_in_receptors(subarray: LowSubarray, station_ids: list[int]) -> LowSubarray:
     """
     Adds any ITF station ids that are missing from the OSD receptors, so that a
     mismatch between the two sources does not prevent the stations being used.
     """
     receptors = list(subarray.receptors)
-    for detail in subarray.subarray_details or []:
-        receptors.extend(
-            station.id for station in detail.allowed_stations if station.id not in receptors
-        )
+    receptors.extend(station_id for station_id in station_ids if station_id not in receptors)
     return subarray.model_copy(update={"receptors": receptors})
 
 
-def _stations_not_in_receptors(subarray: LowSubarray, path: str) -> list[ValidationIssue]:
-    receptors = set(subarray.receptors)
+def _stations_not_in_receptors(
+    configuration: Configuration, itf_subarrays: list[SubarrayDetail]
+) -> list[ValidationIssue]:
+    """
+    Checks the ITF stations against the OSD receptors of the Low_ITF subarray,
+    before any ITF stations are added to them.
+    """
     issues = []
-    for index, detail in enumerate(subarray.subarray_details or []):
-        unknown_ids = [
-            station.id for station in detail.allowed_stations if station.id not in receptors
-        ]
-        if unknown_ids:
-            issues.append(_station_issue(subarray, detail, unknown_ids, path, index))
+    for index, subarray in enumerate(configuration.ska_low.subarrays):
+        if subarray.name != LOW_ITF_ARRAY_ASSEMBLY:
+            continue
+        receptors = set(subarray.receptors)
+        for detail in itf_subarrays:
+            unknown_ids = [
+                station.id for station in detail.allowed_stations if station.id not in receptors
+            ]
+            if unknown_ids:
+                issues.append(
+                    _station_issue(
+                        subarray, detail, unknown_ids, f"$.ska_low.subarrays[{index}].receptors"
+                    )
+                )
     return issues
 
 
 def _station_issue(
-    subarray: LowSubarray,
-    detail: SubarrayDetail,
-    unknown_ids: list[int],
-    path: str,
-    index: int,
+    subarray: LowSubarray, detail: SubarrayDetail, unknown_ids: list[int], field: str
 ) -> ValidationIssue:
     return ValidationIssue(
         message=f"The allowed stations {unknown_ids} of the '{detail.name}' subarray are "
         f"not in the OSD receptors of the '{subarray.name}' subarray. They have been added "
         "to its receptors, but may fail validation against it.",
-        field=f"{path}.subarray_details[{index}].allowed_stations",
+        field=field,
         level=ValidationIssueType.WARNING,
     )

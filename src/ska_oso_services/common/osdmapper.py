@@ -26,7 +26,6 @@ from ska_ost_osd.osd.osd import check_cycle_id, get_available_cycles, get_osd_us
 from ska_telmodel_client import TMData
 
 from ska_oso_services.common.error_handling import OSDError
-from ska_oso_services.common.itfmapper import SubarrayDetail
 from ska_oso_services.common.model import AppModel
 from ska_oso_services.validation.model import ValidationIssue
 
@@ -97,9 +96,21 @@ class MidSubarray(Subarray):
 class LowSubarray(Subarray):
     number_substations: int
     number_subarray_beams: int
-    # Only set for the Low_ITF array assembly, from the Low ITF TMData rather
-    # than the OSD - see itfmapper
-    subarray_details: list[SubarrayDetail] | None = None
+
+
+class Receptor(BaseModel):
+    id: str | int
+    label: str
+
+
+# A capability holds the same data as its subarray, except that the receptors
+# are given with their labels rather than as a list of ids
+class MidCapability(MidSubarray):
+    receptors: list[Receptor]
+
+
+class LowCapability(LowSubarray):
+    receptors: list[Receptor]
 
 
 class Constraints(BaseModel):
@@ -159,6 +170,8 @@ class MidConfiguration(AppModel):
     frequency_band: list[MidFrequencyBand]
     constraints: Constraints
     subarrays: list[Subarray]
+    # Populated per request from the subarrays - see odt.api.configuration
+    capabilities: list[MidCapability] = []
     spfrx_defaults: SPFRxParameters
 
 
@@ -167,6 +180,8 @@ class LowConfiguration(AppModel):
     constraints: Constraints
     quality_attribute_metrics: LowQualityAttributeMetrics
     subarrays: list[LowSubarray]
+    # Populated per request from the subarrays - see odt.api.configuration
+    capabilities: list[LowCapability] = []
 
 
 class Configuration(AppModel):
