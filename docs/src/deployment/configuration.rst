@@ -79,9 +79,14 @@ The ODA connection is configured these environment variables and corresponding H
      -
    * - LOW_ITF_TMDATA
      - The TMData source for the SKA Low ITF array station data. 
-     - Optional - if not set, or the source cannot be reached, the ITF stations are not added to the Low_ITF subarray receptors, and its capability receptors are labelled by their ids
+     - Optional - if not set, or the source cannot be reached, the ODT configuration has no SKA Low ITF telescopes
      - ``global.oso.low_itf_tmdata``
      - Optional - default: ``gitlab://gitlab.com/ska-telescope/aiv/ska-low-itf?main#tmdata``
+   * - LOW_LAYOUT_TMDATA
+     - The TMData source for the SKA Low layout, which holds the SKA Low station labels, e.g. ``S8-1`` for station 345.
+     - Optional - if not set, or the source cannot be reached, the SKA Low stations in the ODT configuration are labelled by their ids
+     - ``global.oso.low_layout_tmdata``
+     - Optional - default: ``car:ska-telmodel-data?main#tmdata``
    * - OSD_TMDATA
      - Comma-separated TMData sources the OSD data is read from, e.g. a commit published to the CAR:
        ``car:ost/ska-ost-osd?~<commit SHA>#tmdata``. It is read once on startup, so a change, or new

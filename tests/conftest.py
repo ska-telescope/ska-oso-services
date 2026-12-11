@@ -23,3 +23,7 @@ def pytest_configure():
         "LOW_ITF_TMDATA",
         f"file://{os.path.join(os.path.dirname(__file__), 'tmdata_itf')}",
     )
+    os.environ.setdefault(
+        "LOW_LAYOUT_TMDATA",
+        f"file://{os.path.join(os.path.dirname(__file__), 'tmdata_layout')}",
+    )

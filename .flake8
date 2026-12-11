@@ -1,5 +1,9 @@
+# The project lints with ruff (`make python-lint` and the pre-commit hooks), configured in
+# [tool.ruff] in pyproject.toml. These settings keep flake8, if run directly, in step with it.
 [flake8]
-max-line-length = 88
-select = C,E,F,W,B,B950
+max-line-length = 99
+select = E,F,W
+# E203 and W503 conflict with ruff format, as they did with black. Ruff allows the
+# imports that E402 (e.g. after matplotlib.use) and F401 (re-exports in __init__.py) flag.
 extend-ignore = F401, E402, E203, W503
-exclude = src/ska_oso_services/odt/generated,src/ska_oso_services/openapi/__submodules__
+exclude = .make,src/ska_oso_services/odt/generated,src/ska_oso_services/openapi/__submodules__

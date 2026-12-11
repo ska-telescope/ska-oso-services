@@ -785,7 +785,8 @@ class TestBasicCommissioningSBDefinition:
         mock_validate.return_value = None
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/{obs_block_id}/generateBasicCommissioningSBDefinition",
+            f"{PRJS_API_URL}/{project.prj_id}/{obs_block_id}"
+            "/generateBasicCommissioningSBDefinition",
             json=self.BASIC_COMMISSIONING_INPUT,
         )
 
@@ -834,7 +835,8 @@ class TestBasicCommissioningSBDefinition:
         }
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/{obs_block_id}/generateBasicCommissioningSBDefinition",
+            f"{PRJS_API_URL}/{project.prj_id}/{obs_block_id}"
+            "/generateBasicCommissioningSBDefinition",
             json=payload,
         )
 
@@ -865,7 +867,8 @@ class TestBasicCommissioningSBDefinition:
         uow_mock.prjs.get.return_value = project
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001/generateBasicCommissioningSBDefinition",
+            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001"
+            "/generateBasicCommissioningSBDefinition",
             json=self.BASIC_COMMISSIONING_INPUT,
         )
 

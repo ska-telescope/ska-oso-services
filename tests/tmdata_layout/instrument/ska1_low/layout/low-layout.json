@@ -1,0 +1,300 @@
+{
+  "receptors": [
+    {
+      "station_id": 31,
+      "station_label": "C31"
+    },
+    {
+      "station_id": 32,
+      "station_label": "C32"
+    },
+    {
+      "station_id": 41,
+      "station_label": "C41"
+    },
+    {
+      "station_id": 42,
+      "station_label": "C42"
+    },
+    {
+      "station_id": 51,
+      "station_label": "C51"
+    },
+    {
+      "station_id": 52,
+      "station_label": "C52"
+    },
+    {
+      "station_id": 315,
+      "station_label": "E8-1"
+    },
+    {
+      "station_id": 316,
+      "station_label": "E8-2"
+    },
+    {
+      "station_id": 317,
+      "station_label": "E8-3"
+    },
+    {
+      "station_id": 318,
+      "station_label": "E8-4"
+    },
+    {
+      "station_id": 321,
+      "station_label": "E9-1"
+    },
+    {
+      "station_id": 322,
+      "station_label": "E9-2"
+    },
+    {
+      "station_id": 323,
+      "station_label": "E9-3"
+    },
+    {
+      "station_id": 324,
+      "station_label": "E9-4"
+    },
+    {
+      "station_id": 345,
+      "station_label": "S8-1"
+    },
+    {
+      "station_id": 346,
+      "station_label": "S8-2"
+    },
+    {
+      "station_id": 347,
+      "station_label": "S8-3"
+    },
+    {
+      "station_id": 348,
+      "station_label": "S8-4"
+    },
+    {
+      "station_id": 349,
+      "station_label": "S8-5"
+    },
+    {
+      "station_id": 350,
+      "station_label": "S8-6"
+    },
+    {
+      "station_id": 352,
+      "station_label": "S9-2"
+    },
+    {
+      "station_id": 353,
+      "station_label": "S9-3"
+    },
+    {
+      "station_id": 354,
+      "station_label": "S9-4"
+    },
+    {
+      "station_id": 355,
+      "station_label": "S9-5"
+    },
+    {
+      "station_id": 375,
+      "station_label": "N8-1"
+    },
+    {
+      "station_id": 376,
+      "station_label": "N8-2"
+    },
+    {
+      "station_id": 377,
+      "station_label": "N8-3"
+    },
+    {
+      "station_id": 378,
+      "station_label": "N8-4"
+    },
+    {
+      "station_id": 381,
+      "station_label": "N9-1"
+    },
+    {
+      "station_id": 382,
+      "station_label": "N9-2"
+    },
+    {
+      "station_id": 383,
+      "station_label": "N9-3"
+    },
+    {
+      "station_id": 384,
+      "station_label": "N9-4"
+    },
+    {
+      "station_id": 387,
+      "station_label": "E10-1"
+    },
+    {
+      "station_id": 388,
+      "station_label": "E10-2"
+    },
+    {
+      "station_id": 389,
+      "station_label": "E10-3"
+    },
+    {
+      "station_id": 390,
+      "station_label": "E10-4"
+    },
+    {
+      "station_id": 405,
+      "station_label": "E13-1"
+    },
+    {
+      "station_id": 406,
+      "station_label": "E13-2"
+    },
+    {
+      "station_id": 407,
+      "station_label": "E13-3"
+    },
+    {
+      "station_id": 408,
+      "station_label": "E13-4"
+    },
+    {
+      "station_id": 429,
+      "station_label": "S10-1"
+    },
+    {
+      "station_id": 430,
+      "station_label": "S10-2"
+    },
+    {
+      "station_id": 431,
+      "station_label": "S10-3"
+    },
+    {
+      "station_id": 432,
+      "station_label": "S10-4"
+    },
+    {
+      "station_id": 433,
+      "station_label": "S10-5"
+    },
+    {
+      "station_id": 434,
+      "station_label": "S10-6"
+    },
+    {
+      "station_id": 447,
+      "station_label": "S13-1"
+    },
+    {
+      "station_id": 448,
+      "station_label": "S13-2"
+    },
+    {
+      "station_id": 449,
+      "station_label": "S13-3"
+    },
+    {
+      "station_id": 450,
+      "station_label": "S13-4"
+    },
+    {
+      "station_id": 459,
+      "station_label": "S15-1"
+    },
+    {
+      "station_id": 460,
+      "station_label": "S15-2"
+    },
+    {
+      "station_id": 461,
+      "station_label": "S15-3"
+    },
+    {
+      "station_id": 462,
+      "station_label": "S15-4"
+    },
+    {
+      "station_id": 465,
+      "station_label": "S16-1"
+    },
+    {
+      "station_id": 466,
+      "station_label": "S16-2"
+    },
+    {
+      "station_id": 467,
+      "station_label": "S16-3"
+    },
+    {
+      "station_id": 468,
+      "station_label": "S16-4"
+    },
+    {
+      "station_id": 471,
+      "station_label": "N10-1"
+    },
+    {
+      "station_id": 472,
+      "station_label": "N10-2"
+    },
+    {
+      "station_id": 473,
+      "station_label": "N10-3"
+    },
+    {
+      "station_id": 474,
+      "station_label": "N10-4"
+    },
+    {
+      "station_id": 489,
+      "station_label": "N13-1"
+    },
+    {
+      "station_id": 490,
+      "station_label": "N13-2"
+    },
+    {
+      "station_id": 491,
+      "station_label": "N13-3"
+    },
+    {
+      "station_id": 492,
+      "station_label": "N13-4"
+    },
+    {
+      "station_id": 501,
+      "station_label": "N15-1"
+    },
+    {
+      "station_id": 502,
+      "station_label": "N15-2"
+    },
+    {
+      "station_id": 503,
+      "station_label": "N15-3"
+    },
+    {
+      "station_id": 504,
+      "station_label": "N15-4"
+    },
+    {
+      "station_id": 507,
+      "station_label": "N16-1"
+    },
+    {
+      "station_id": 508,
+      "station_label": "N16-2"
+    },
+    {
+      "station_id": 509,
+      "station_label": "N16-3"
+    },
+    {
+      "station_id": 510,
+      "station_label": "N16-4"
+    }
+  ]
+}

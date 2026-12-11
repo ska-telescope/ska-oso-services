@@ -4,8 +4,10 @@ configuration needed for the application.
 """
 
 from functools import cache
+from typing import Annotated, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from ska_oso_pdm import TelescopeType
 from ska_oso_pdm._shared.spfrx import (
     NoiseDiodeMode,
     PeriodicNoiseDiodeConfig,
@@ -25,7 +27,12 @@ from ska_oso_services.common.model import AppModel
 from ska_oso_services.settings import get_settings
 from ska_oso_services.validation.model import ValidationIssue
 
-LOW_ITF_ARRAY_ASSEMBLY = "Low_ITF"
+# The OSD array assembly of each telescope that holds every ITF receptor of that
+# telescope. This is hopefully temporary until the OSD has a telescope for each ITF.
+ITF_ARRAY_ASSEMBLIES = {Telescope.SKA_MID: "Mid_ITF", Telescope.SKA_LOW: "Low_ITF"}
+
+# The SKA Mid ITF has no telmodel data at present, so we set its name here
+MID_ITF_NAME = "SKA-Mid-ITF"
 
 # tmdata's default noise diode mode is a tri-state string ("periodic",
 # "pseudo_random", "off"), but PDM's NoiseDiodeMode enum only covers the first
@@ -39,16 +46,16 @@ MID_SUBARRAYS: list[tuple[str, str | None]] = [
     ("AA0.5", None),
     ("AA1", None),
     ("AA2", None),
-    ("Mid_ITF", None),
 ]
 LOW_SUBARRAYS: list[tuple[str, str | None]] = [
     ("AA0.5", None),
     ("AA1", None),
     ("AA2", None),
     ("AA2", "AA2_SV"),
-    (LOW_ITF_ARRAY_ASSEMBLY, None),
 ]
 SUBARRAYS = {Telescope.SKA_MID: MID_SUBARRAYS, Telescope.SKA_LOW: LOW_SUBARRAYS}
+
+TELESCOPE_NAMES = {TelescopeType.SKA_MID: "SKA Mid", TelescopeType.SKA_LOW: "SKA Low"}
 
 
 class Receptor(BaseModel):
@@ -56,39 +63,54 @@ class Receptor(BaseModel):
     label: str
 
 
-# A capability holds the same data as its subarray, except that the receptors
-# are given with their labels rather than as a list of ids
-class MidCapability(odt.MidSubarray):
+# The aim is to get to a consistent id and label for each receptor.
+# * For the SKA Mid receptors their ids, are the same as their labels.
+# * The SKA Low receptors are labelled from the SKA Low layout,
+# * and the SKA Low ITF receptors from their ITF's TMData
+# see odt.api.configuration.
+
+
+class MidSubarray(odt.MidSubarray):
     receptors: list[Receptor]
 
 
-class LowCapability(odt.LowSubarray):
+class LowSubarray(odt.LowSubarray):
     receptors: list[Receptor]
 
 
-class MidConfiguration(AppModel):
+class MidTelescopeConfiguration(AppModel):
+    telescope_type: Literal[TelescopeType.SKA_MID] = TelescopeType.SKA_MID
+    name: str
     frequency_band: list[odt.MidFrequencyBand]
     constraints: odt.Constraints
-    subarrays: list[odt.MidSubarray]
-    # Populated per request from the subarrays - see odt.api.configuration
-    capabilities: list[MidCapability] = []
+    subarrays: list[MidSubarray]
     spfrx_defaults: odt.SPFRxParameters
 
 
-class LowConfiguration(AppModel):
+class LowTelescopeConfiguration(AppModel):
+    telescope_type: Literal[TelescopeType.SKA_LOW] = TelescopeType.SKA_LOW
+    name: str
     frequency_band: odt.LowFrequencyBand
     constraints: odt.Constraints
     quality_attribute_metrics: odt.LowQualityAttributeMetrics
-    subarrays: list[odt.LowSubarray]
-    # Populated per request from the subarrays - see odt.api.configuration
-    capabilities: list[LowCapability] = []
+    subarrays: list[LowSubarray]
+
+
+# The telescope_type says which of the two a telescope's configuration is, and
+# is the PDM TelescopeType to use for it, e.g. ska_low for an SKA Low ITF.
+TelescopeConfiguration = Annotated[
+    MidTelescopeConfiguration | LowTelescopeConfiguration,
+    Field(discriminator="telescope_type"),
+]
 
 
 class Configuration(AppModel):
-    """The ODT configuration: both telescopes' bands, constraints, defaults and subarrays."""
+    """
+    The ODT configuration of each telescope, keyed by its id: ska_mid, ska_low
+    and an id for each ITF, e.g. ska_low_itf_ci.
+    """
 
-    ska_mid: MidConfiguration
-    ska_low: LowConfiguration
+    telescopes: dict[str, TelescopeConfiguration]
     # Problems found in the configuration data that do not prevent it being returned
     issues: list[ValidationIssue] = []
 
@@ -128,6 +150,29 @@ def get_capabilities(telescope: Telescope, name: str) -> MidCapabilities | LowCa
     )
 
 
+def labelled_subarray(
+    subarray: odt.MidSubarray | odt.LowSubarray,
+    receptor_ids: list[str | int] | None = None,
+    labels: dict[str | int, str] | None = None,
+) -> MidSubarray | LowSubarray:
+    """
+    Converts an OSD subarray, giving each receptor id alongside its label.
+
+    :param receptor_ids: The allowed receptor ids, if not the OSD receptors.
+    :param labels: The receptor labels. A receptor without one is labelled by its id.
+    """
+    labels = labels or {}
+    receptor_ids = subarray.receptors if receptor_ids is None else receptor_ids
+    subarray_type = MidSubarray if isinstance(subarray, odt.MidSubarray) else LowSubarray
+    return subarray_type(
+        **subarray.model_dump(exclude={"receptors"}),
+        receptors=[
+            Receptor(id=receptor_id, label=labels.get(receptor_id, str(receptor_id)))
+            for receptor_id in receptor_ids
+        ],
+    )
+
+
 def _odt_subarrays(telescope: Telescope) -> list[odt.MidSubarray] | list[odt.LowSubarray]:
     return [
         odt.get_subarray(osd_repository(), telescope, array_assembly, policy)
@@ -135,26 +180,110 @@ def _odt_subarrays(telescope: Telescope) -> list[odt.MidSubarray] | list[odt.Low
     ]
 
 
+def _mid_telescope_configuration(
+    telescope: Telescope, name: str, subarrays: list[odt.MidSubarray]
+) -> MidTelescopeConfiguration:
+    repository = osd_repository()
+    return MidTelescopeConfiguration(
+        name=name,
+        frequency_band=odt.get_frequency_band(repository, telescope),
+        constraints=odt.get_constraints(repository, telescope),
+        subarrays=[labelled_subarray(subarray) for subarray in subarrays],
+        spfrx_defaults=odt.get_spfrx_defaults(repository),
+    )
+
+
+def _low_telescope_configuration(
+    telescope: Telescope, name: str, subarrays: list[odt.LowSubarray]
+) -> LowTelescopeConfiguration:
+    repository = osd_repository()
+    return LowTelescopeConfiguration(
+        name=name,
+        frequency_band=odt.get_frequency_band(repository, telescope),
+        constraints=odt.get_constraints(repository, telescope),
+        quality_attribute_metrics=odt.get_quality_attribute_metrics(repository),
+        subarrays=[labelled_subarray(subarray) for subarray in subarrays],
+    )
+
+
 @cache
 def configuration_from_osd() -> Configuration:
     """
-    Builds the Configuration for the ODT UI from the OSD's ODT view.
+    Builds the Configuration of the SKA Mid, SKA Mid ITF and SKA Low telescopes
+    for the ODT UI from the OSD's ODT view. The SKA Low ITF telescopes are added
+    per request from their TMData - see odt.api.configuration.
     """
-    repository = osd_repository()
+    mid_itf_id = itf_telescope_id(MID_ITF_NAME)
     return Configuration(
-        ska_mid=MidConfiguration(
-            frequency_band=odt.get_frequency_band(repository, Telescope.SKA_MID),
-            constraints=odt.get_constraints(repository, Telescope.SKA_MID),
-            subarrays=_odt_subarrays(Telescope.SKA_MID),
-            spfrx_defaults=odt.get_spfrx_defaults(repository),
-        ),
-        ska_low=LowConfiguration(
-            frequency_band=odt.get_frequency_band(repository, Telescope.SKA_LOW),
-            constraints=odt.get_constraints(repository, Telescope.SKA_LOW),
-            quality_attribute_metrics=odt.get_quality_attribute_metrics(repository),
-            subarrays=_odt_subarrays(Telescope.SKA_LOW),
-        ),
+        telescopes={
+            TelescopeType.SKA_MID: _mid_telescope_configuration(
+                Telescope.SKA_MID,
+                TELESCOPE_NAMES[TelescopeType.SKA_MID],
+                _odt_subarrays(Telescope.SKA_MID),
+            ),
+            mid_itf_id: itf_configuration_from_osd(Telescope.SKA_MID, mid_itf_id, MID_ITF_NAME),
+            TelescopeType.SKA_LOW: _low_telescope_configuration(
+                Telescope.SKA_LOW,
+                TELESCOPE_NAMES[TelescopeType.SKA_LOW],
+                _odt_subarrays(Telescope.SKA_LOW),
+            ),
+        }
     )
+
+
+def itf_telescope_id(name: str) -> str:
+    """The telescope id of an ITF name, e.g. SKA-Low-ITF-CI is ska_low_itf_ci."""
+    return name.lower().replace("-", "_")
+
+
+@cache
+def itf_osd_subarrays(
+    base_telescope: Telescope, telescope_id: str
+) -> tuple[list[odt.MidSubarray] | list[odt.LowSubarray], bool]:
+    """
+    The OSD subarrays of an ITF telescope, with the OSD receptor ids.
+
+    Once the OSD has a telescope with the ITF's id, its array assemblies are
+    its subarrays. Until then the ITF telescope has the one ITF subarray of its
+    base telescope (Mid_ITF or Low_ITF), which is shared by every ITF of it.
+
+    :param base_telescope: The telescope the ITF is a test facility for.
+    :return: The subarrays, and whether they are the shared ITF subarray.
+    """
+    telescope = _osd_telescope(telescope_id)
+    if telescope is None:
+        return [
+            odt.get_subarray(
+                osd_repository(), base_telescope, ITF_ARRAY_ASSEMBLIES[base_telescope]
+            )
+        ], True
+    return [
+        odt.get_subarray(osd_repository(), telescope, capabilities.array_assembly)
+        for capabilities in osd_repository().get_array_assembly_capabilities(telescope)
+    ], False
+
+
+@cache
+def itf_configuration_from_osd(
+    base_telescope: Telescope, telescope_id: str, name: str
+) -> MidTelescopeConfiguration | LowTelescopeConfiguration:
+    """
+    The configuration of an ITF telescope from the OSD, read from the OSD's
+    telescope with the ITF's id once it has one, or else from its base telescope.
+    """
+    telescope = _osd_telescope(telescope_id) or base_telescope
+    subarrays, _ = itf_osd_subarrays(base_telescope, telescope_id)
+    if base_telescope == Telescope.SKA_MID:
+        return _mid_telescope_configuration(telescope, name, subarrays)
+    return _low_telescope_configuration(telescope, name, subarrays)
+
+
+def _osd_telescope(telescope_id: str) -> Telescope | None:
+    """The OSD telescope with an id, or None if the OSD does not have one."""
+    try:
+        return Telescope(telescope_id)
+    except ValueError:
+        return None
 
 
 def get_default_pdm_target_spfrx() -> TargetSPFRxConfiguration:

@@ -6,9 +6,12 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 Unreleased
 **********
-* Adds a `capabilities` list to `ska_mid` and `ska_low` in the `GET /odt/configuration` response. 
-* Adds an `issues` list of validation warnings to the `GET /odt/configuration` response, e.g. ITF allowed stations that are not in the OSD receptors of the `Low_ITF` subarray.
-* The `receptors` of the `Low_ITF` subarray in the `GET /odt/configuration` response also include any ITF allowed stations missing from the OSD, so a mismatch does not prevent them being selected.
+* [BREAKING] The `GET /odt/configuration` response gives each telescope in a `telescopes` map keyed by its id, in place of the `ska_mid` and `ska_low` fields. Each telescope has a `telescope_type` (`ska_mid` or `ska_low`) that says which configuration it has, and is the PDM `TelescopeType` to use for it.
+* [BREAKING] The `receptors` of each subarray in the `GET /odt/configuration` response are a list of `{id, label}` in place of a list of ids.
+* Labels the SKA Low stations in the `GET /odt/configuration` response from the SKA Low layout, e.g. `S8-1` for station 345, read from the new `global.oso.low_layout_tmdata` Helm value (environment variable `LOW_LAYOUT_TMDATA`), by default `car:ska-telmodel-data?main#tmdata`. The SKA Low ITF stations are labelled from their ITF's TMData, and the SKA Mid receptors by their ids.
+* Adds each SKA Low ITF in the `LOW_ITF_TMDATA` source (currently `ska_low_itf_ci` and `ska_low_itf_em`) to the `telescopes` in the `GET /odt/configuration` response, with its stations, labelled, as the receptors of its subarray. Until the OSD has a telescope for each ITF, an ITF telescope has the `Low_ITF` subarray, and the rest of the configuration, of SKA Low. The `Low_ITF` subarray is no longer listed for `ska_low`.
+* Adds the SKA Mid ITF as the `ska_mid_itf` telescope in the `GET /odt/configuration` response. Until the OSD has a telescope for it, it has the `Mid_ITF` subarray, and the rest of the configuration, of SKA Mid. The `Mid_ITF` subarray is no longer listed for `ska_mid`.
+* Adds an `issues` list of validation warnings to the `GET /odt/configuration` response, e.g. ITF stations that are not in the OSD receptors of their subarray. Such stations are still in the receptors, so a mismatch does not prevent them being selected.
 
 18.1.0
 ******

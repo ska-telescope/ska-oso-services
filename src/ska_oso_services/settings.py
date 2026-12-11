@@ -22,6 +22,9 @@ DEFAULT_SIMBAD_SERVERS = ("simbad.cds.unistra.fr", "simbad.harvard.edu", "simbad
 # The OSD's tmdata on its main branch, as published to the CAR
 DEFAULT_OSD_TMDATA = ("car:ost/ska-ost-osd?main#tmdata",)
 
+# The SKA Low layout, which holds the station labels, as published to the CAR
+DEFAULT_LOW_LAYOUT_TMDATA = "car:ska-telmodel-data?main#tmdata"
+
 # Default expiry for S3 presigned URLs
 PRESIGNED_URL_EXPIRY_TIME = 60
 
@@ -95,6 +98,9 @@ class Settings(BaseSettings):
     engineering_api_enabled: bool = Field(default=True, alias="ENGINEERING_API_ENABLED")
     sdp_script_tmdata: str | None = Field(default=None, alias="SDP_SCRIPT_TMDATA")
     low_itf_tmdata: str | None = Field(default=None, alias="LOW_ITF_TMDATA")
+    low_layout_tmdata: str | None = Field(
+        default=DEFAULT_LOW_LAYOUT_TMDATA, alias="LOW_LAYOUT_TMDATA"
+    )
     # The TMData sources for the OSD, comma separated. At least one is required:
     # given none, TMData reads its own default sources, which don't hold the OSD.
     osd_tmdata: Annotated[Tuple[str, ...], NoDecode] = Field(
