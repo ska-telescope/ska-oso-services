@@ -21,7 +21,7 @@ classifiers = [
 
 
 dependencies = [
-    "python-dateutil>=2.9,<3.0",
+    "python-dateutil>=4,<4.1",
     "ska-ser-logging>=0.4.3,<0.5.0",
     # PDM dependency is pulled in via the ODA rather than being explicitly set here
     # If updating this, also remember to update the Helm dependency in the umbrella chart
