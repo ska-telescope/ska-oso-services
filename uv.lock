@@ -2695,7 +2695,7 @@ dev = [
 docs = [
     { name = "mistune", specifier = ">=2" },
     { name = "myst-parser", specifier = ">=4.0.1" },
-    { name = "ska-ser-sphinx-theme", specifier = ">=1.0.0" },
+    { name = "ska-ser-sphinx-theme", specifier = ">=0.2.1" },
     { name = "sphinx-pydantic", specifier = ">=0.1.1" },
     { name = "sphinxcontrib-openapi", specifier = ">=0.8.4" },
 ]
