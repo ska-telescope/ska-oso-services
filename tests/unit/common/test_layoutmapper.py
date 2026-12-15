@@ -1,6 +1,9 @@
 from unittest import mock
+from urllib.error import URLError
 
 import pytest
+import requests
+from gitlab.exceptions import GitlabAuthenticationError
 
 import ska_oso_services.settings as settings_module
 from ska_oso_services.common import layoutmapper
@@ -51,9 +54,29 @@ def test_get_low_station_labels_returns_no_labels_when_source_is_not_set():
     mock_tmdata.assert_not_called()
 
 
-def test_get_low_station_labels_returns_no_labels_when_source_is_unavailable():
-    with mock.patch.object(layoutmapper, "TMData", side_effect=RuntimeError("unreachable")):
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("invalid source"),
+        KeyError("no such file"),
+        TypeError("unexpected structure"),
+        RuntimeError("unreachable"),
+        URLError("unreachable"),
+        requests.ConnectionError("unreachable"),
+        GitlabAuthenticationError("unauthorised"),
+    ],
+)
+def test_get_low_station_labels_returns_no_labels_when_source_is_unavailable(error):
+    with mock.patch.object(layoutmapper, "TMData", side_effect=error):
         assert get_low_station_labels() == {}
+
+
+def test_get_low_station_labels_raises_unexpected_errors():
+    with (
+        mock.patch.object(layoutmapper, "TMData", side_effect=AttributeError("bug")),
+        pytest.raises(AttributeError),
+    ):
+        get_low_station_labels()
 
 
 def test_get_low_station_labels_waits_before_retrying_an_unavailable_source():

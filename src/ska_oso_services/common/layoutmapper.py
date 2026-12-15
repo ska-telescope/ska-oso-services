@@ -11,6 +11,8 @@ labels rather than an error, and the stations are labelled by their ids.
 import logging
 import time
 
+# TODO: Remove the GitLab dependency once TMData wraps all GitLab errors.
+from gitlab.exceptions import GitlabError
 from ska_telmodel_client import TMData
 
 from ska_oso_services.settings import get_settings
@@ -22,6 +24,22 @@ LOW_LAYOUT_FILE = "instrument/ska1_low/layout/low-layout.json"
 # How long to wait after a failed lookup before trying the TMData source again,
 # so that an unreachable source does not slow down every request.
 RETRY_INTERVAL_SECONDS = 300
+
+# The errors that mean the value could not be retrieved from TMData
+_TMDATA_LOOKUP_ERRORS = (
+    # invalid source or key
+    ValueError,
+    # Layout or key missing
+    KeyError,
+    # unexpected structure
+    TypeError,
+    # GitLab error (wrapped by TMData)
+    RuntimeError,
+    # Network errors from urllib and requests, and cache file errors
+    OSError,
+    # GitLab errors (currently not wrapped by TMData)
+    GitlabError,
+)
 
 
 class _LabelCache:
@@ -62,7 +80,7 @@ def get_low_station_labels() -> dict[int, str]:
         labels = {
             receptor["station_id"]: receptor["station_label"] for receptor in layout["receptors"]
         }
-    except Exception:  # the TMData backends raise a wide range of errors
+    except _TMDATA_LOOKUP_ERRORS:
         LOGGER.warning(
             "Unable to retrieve the SKA Low station labels from %s in TMData source %s. "
             "The stations will be labelled by their ids.",
