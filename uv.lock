@@ -2622,7 +2622,6 @@ dev = [
     { name = "ska-ser-xray" },
 ]
 docs = [
-    { name = "mistune" },
     { name = "myst-parser" },
     { name = "ska-ser-sphinx-theme" },
     { name = "sphinx-pydantic" },
@@ -2636,7 +2635,7 @@ requires-dist = [
     { name = "astropy", specifier = ">=8.0.1,<9.0.0" },
     { name = "astroquery", specifier = ">=0.4.11,<0.5.0" },
     { name = "boto3", specifier = ">=1.43.91,<2.0.0" },
-    { name = "fastapi", extras = ["standard"], specifier = ">=0.162.2,<0.163.0" },
+    { name = "fastapi", extras = ["standard"], specifier = ">=0.141.1,<1.0.0" },
     { name = "matplotlib", specifier = ">=3.11.1,<4.0.0" },
     { name = "msal", specifier = ">=1.38.0,<2.0.0" },
     { name = "numpy", specifier = ">=2.5.3,<3.0.0" },
@@ -2654,16 +2653,15 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "deepdiff", specifier = ">=7.0.0,<10.0.0" },
+    { name = "deepdiff", specifier = ">=9.0.0,<10.0.0" },
     { name = "httpx", specifier = ">=0.28.1,<0.29.0" },
-    { name = "pytest", specifier = ">=8.2.2,<10.0.0" },
-    { name = "pytest-cov", specifier = ">=5.0.0,<8.0.0" },
+    { name = "pytest", specifier = ">=9.0.0,<10.0.0" },
+    { name = "pytest-cov", specifier = ">=7.0.0,<8.0.0" },
     { name = "ruff", specifier = ">=0.17.4,<0.18.0" },
     { name = "ska-ser-xray", specifier = ">=0.8.0,<0.9.0" },
 ]
 docs = [
-    { name = "mistune", specifier = ">=2,<4" },
-    { name = "myst-parser", specifier = ">=4.0.1,<6.0.0" },
+    { name = "myst-parser", specifier = ">=5.0.0,<6.0.0" },
     { name = "ska-ser-sphinx-theme", specifier = ">=0.2.1,<0.3.0" },
     { name = "sphinx-pydantic", specifier = ">=0.1.1,<0.2.0" },
     { name = "sphinxcontrib-openapi", specifier = ">=0.10.0,<0.11.0" },

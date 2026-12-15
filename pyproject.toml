@@ -28,7 +28,7 @@ dependencies = [
     "ska-db-oda>=21.0.1,<22.0.0",
     "pydantic>=2.13,<3.0",
     "pydantic-settings>=2.15,<3.0",
-    "fastapi[standard]>=0.162.2,<0.163.0",
+    "fastapi[standard]>=0.141.1,<1.0.0",
     "astroquery>=0.4.11,<0.5.0",
     "ska-ost-osd>=8.0.0,<9.0.0",
     "ska-telmodel-client>=1.31.0,<2.0.0",
@@ -50,21 +50,18 @@ documentation = "https://developer.skao.int/projects/ska-oso-services/en/latest/
 
 [dependency-groups]
 dev = [
-    "pytest>=8.2.2,<10.0.0",
-    "pytest-cov>=5.0.0,<8.0.0",
+    "pytest>=9.0.0,<10.0.0",
+    "pytest-cov>=7.0.0,<8.0.0",
     "ruff>=0.17.4,<0.18.0",
-    "deepdiff>=7.0.0,<10.0.0",
+    "deepdiff>=9.0.0,<10.0.0",
     "ska-ser-xray>=0.8.0,<0.9.0",
     "httpx>=0.28.1,<0.29.0",
 ]
 docs = [
     "sphinxcontrib-openapi>=0.10.0,<0.11.0",
     "sphinx-pydantic>=0.1.1,<0.2.0",
-    "myst-parser>=4.0.1,<6.0.0",
+    "myst-parser>=5.0.0,<6.0.0",
     "ska-ser-sphinx-theme>=0.2.1,<0.3.0",
-    # required to resolve the following import issue:
-    # Could not import extension sphinxcontrib.openapi (exception: cannot import name 'error_string' from 'docutils.io'
-    "mistune>=2,<4",
 ]
 
 [tool.pytest.ini_options]
