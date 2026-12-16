@@ -22,3 +22,9 @@ data:
   PHT_GROUP_COI_SUFFIX: {{ .Values.rest.groupNames.coiSuffix | quote }}
   PHT_GROUP_PI_SUFFIX: {{ .Values.rest.groupNames.piSuffix | quote }}
   PHT_GROUP_CHAIR_SUFFIX: {{ .Values.rest.groupNames.chairSuffix | quote }}
+  {{- with .Values.rest.simbadServers }}
+  SIMBAD_SERVERS: {{ join "," . | quote }}
+  {{- end }}
+  {{- with .Values.global.oso.osd_tmdata }}
+  OSD_TMDATA: {{ join "," . | quote }}
+  {{- end }}

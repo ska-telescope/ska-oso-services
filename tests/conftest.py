@@ -9,6 +9,11 @@ FAKE_USER_PORTAL_PORT = 60517
 # Placeholder that tests/live uses to tell whether real User Portal credentials are set
 FAKE_USER_PORTAL_CLIENT_SECRET = "test-secret"
 
+# The tests read the OSD's tmdata at a commit published to the CAR, rather than
+# the application's default of OSD main, so a change to the OSD's data can't
+# break them. Update it to test against newer OSD data.
+OSD_TMDATA = "car:ost/ska-ost-osd?~2fd1238d37eefe459757e2372df45cc4b2813111#tmdata"
+
 
 def pytest_configure():
     # Set test defaults early so settings created during module imports use these values.
@@ -31,6 +36,7 @@ def pytest_configure():
         "SDP_SCRIPT_TMDATA",
         f"file://{os.path.join(os.path.dirname(__file__), 'tmdata')}",
     )
+    os.environ.setdefault("OSD_TMDATA", OSD_TMDATA)
 
 
 class FakeTokenProvider:

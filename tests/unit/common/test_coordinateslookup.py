@@ -10,9 +10,9 @@ from astroquery.simbad import SimbadClass
 from pyvo.dal.exceptions import DALAccessError, DALServiceError
 from ska_oso_pdm import GalacticCoordinates, ICRSCoordinates, RadialVelocity, Target
 
+import ska_oso_services.settings as settings_module
 from ska_oso_services.common.coordinateslookup import (
     CATALOGUE_TIMEOUT_S,
-    SIMBAD_SERVERS,
     Catalogue,
     CatalogueUnavailableError,
     ReferenceFrame,
@@ -24,28 +24,29 @@ from ska_oso_services.common.coordinateslookup import (
     lookup_in_simbad,
 )
 from ska_oso_services.common.error_handling import CatalogLookupError, NotFoundError
+from ska_oso_services.settings import DEFAULT_SIMBAD_SERVERS, Settings, get_settings
 
 MODULE = "ska_oso_services.common.coordinateslookup"
+
+# A missing value, whose underlying 0 must not be used
+MASKED = MaskedColumn([0], mask=[True])
 
 SIMBAD_RESULT_WITH_VELOCITY = Table(
     {
         "ra": [204.25383],
         "dec": [-29.865761111111112],
+        # M83's position is given to 0.1 mas
+        "ra_prec": [9],
+        "dec_prec": [9],
         "rvz_type": ["v"],
         "rvz_radvel": [519.1],
+        "rvz_radvel_prec": [1],
+        # SIMBAD derives the redshift from the velocity, and gives it no precision
         "rvz_redshift": [0.0017330329174689574],
+        "rvz_redshift_prec": MASKED,
     }
 )
-SIMBAD_RESULT_WITH_REDSHIFT = Table(
-    {
-        "ra": [204.25383],
-        "dec": [-29.865761111111112],
-        "rvz_type": ["z"],
-        "rvz_radvel": [519.1],
-        "rvz_redshift": [0.0017330329174689574],
-    }
-)
-EMPTY_SIMBAD_RESULT = Table(names=("ra", "dec", "rvz_type", "rvz_radvel", "rvz_redshift"))
+EMPTY_SIMBAD_RESULT = SIMBAD_RESULT_WITH_VELOCITY[:0]
 
 NED_RESULT = Table({"RA": [204.25396], "DEC": [-29.86542], "Redshift": [0.001711]})
 NED_RESULT_WITHOUT_REDSHIFT = Table(
@@ -57,7 +58,8 @@ NED_NOT_FOUND_ERROR = RemoteServiceError(
 )
 
 SIMBAD_ICRS_COORDINATES = ICRSCoordinates(ra_str="13:37:00.9192", dec_str="-29:51:56.740")
-NED_ICRS_COORDINATES = ICRSCoordinates(ra_str="13:37:00.9504", dec_str="-29:51:55.512")
+# NED gives positions to 5 decimal places of a degree, so to 0.001s and 0.01"
+NED_ICRS_COORDINATES = ICRSCoordinates(ra_str="13:37:00.950", dec_str="-29:51:55.51")
 
 TEST_TARGET_WITH_VELOCITY = Target(
     name="M83",
@@ -71,12 +73,35 @@ TEST_NED_TARGET_WITH_REDSHIFT = Target(
 )
 
 
+def simbad_result(**columns) -> Table:
+    """Return SIMBAD_RESULT_WITH_VELOCITY with the given columns replaced."""
+    result = SIMBAD_RESULT_WITH_VELOCITY.copy()
+    for name, values in columns.items():
+        result[name] = values
+    return result
+
+
+def use_simbad_servers(servers: tuple[str, ...]):
+    """Patches the settings to look up coordinates in these SIMBAD servers, in order."""
+    return mock.patch.object(
+        settings_module,
+        "SETTINGS",
+        get_settings().model_copy(update={"simbad_servers": servers}),
+    )
+
+
 @pytest.fixture(name="simbad_clients")
 def fixture_simbad_clients():
-    """Mock SIMBAD clients for the CDS server and the Harvard mirror, in that order"""
-    clients = (mock.MagicMock(), mock.MagicMock())
-    clients_by_server = dict(zip(SIMBAD_SERVERS, clients))
-    with mock.patch(f"{MODULE}._simbad_client", side_effect=clients_by_server.__getitem__):
+    """
+    Mock SIMBAD clients for the CDS server and then the Harvard and IDIA mirrors,
+    the default order they are tried in
+    """
+    clients = tuple(mock.MagicMock() for _ in DEFAULT_SIMBAD_SERVERS)
+    clients_by_server = dict(zip(DEFAULT_SIMBAD_SERVERS, clients))
+    with (
+        use_simbad_servers(DEFAULT_SIMBAD_SERVERS),
+        mock.patch(f"{MODULE}._simbad_client", side_effect=clients_by_server.__getitem__),
+    ):
         yield clients
 
 
@@ -103,7 +128,7 @@ def fixture_sent_requests():
 
 
 def test_found_in_simbad(simbad_clients, ned):
-    cds, harvard = simbad_clients
+    cds, *mirrors = simbad_clients
     cds.query_object.return_value = SIMBAD_RESULT_WITH_VELOCITY
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
@@ -111,17 +136,36 @@ def test_found_in_simbad(simbad_clients, ned):
     assert result == TEST_TARGET_WITH_VELOCITY
     # One request in total: the position and velocity come from the same query
     cds.query_object.assert_called_once()
-    harvard.query_object.assert_not_called()
+    for mirror in mirrors:
+        mirror.query_object.assert_not_called()
     ned.query_object.assert_not_called()
 
 
 @pytest.mark.parametrize("rvz_type", ["z", "c"])
 def test_found_in_simbad_with_redshift(simbad_clients, ned, rvz_type):
     # SIMBAD stores a cz measurement ("c") as its redshift too
-    cds, _ = simbad_clients
-    simbad_result = SIMBAD_RESULT_WITH_REDSHIFT.copy()
-    simbad_result["rvz_type"] = [rvz_type]
-    cds.query_object.return_value = simbad_result
+    cds, *_ = simbad_clients
+    cds.query_object.return_value = simbad_result(rvz_type=[rvz_type], rvz_redshift_prec=[5])
+
+    result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    # Rounded to the 5 decimal places SIMBAD gives as the redshift's precision
+    assert result.radial_velocity == RadialVelocity(redshift=0.00173)
+
+
+def test_simbad_velocity_is_rounded_to_its_precision(simbad_clients, ned):
+    cds, *_ = simbad_clients
+    cds.query_object.return_value = simbad_result(rvz_radvel=[519.0987])
+
+    result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    # Rounded rather than truncated, which would give 519.0
+    assert result.radial_velocity == RadialVelocity(quantity=Quantity(value=519.1, unit="km/s"))
+
+
+def test_simbad_redshift_without_precision_is_not_rounded(simbad_clients, ned):
+    cds, *_ = simbad_clients
+    cds.query_object.return_value = simbad_result(rvz_type=["z"], rvz_redshift_prec=MASKED)
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
@@ -129,7 +173,7 @@ def test_found_in_simbad_with_redshift(simbad_clients, ned, rvz_type):
 
 
 def test_found_in_simbad_galactic(simbad_clients, ned):
-    cds, _ = simbad_clients
+    cds, *_ = simbad_clients
     cds.query_object.return_value = SIMBAD_RESULT_WITH_VELOCITY
 
     result = get_coordinates("M83", ReferenceFrame.galactic)
@@ -137,20 +181,56 @@ def test_found_in_simbad_galactic(simbad_clients, ned):
     assert result.reference_coordinate == GalacticCoordinates(l=314.5835776, b=31.9726999)
 
 
+@pytest.mark.parametrize(
+    "ra_prec, dec_prec, ra_str, dec_str, gal_l, gal_b",
+    [
+        ([7], [7], "13:37:00.919", "-29:51:56.74", 314.583578, 31.9727),  # 0.01"
+        ([3], [3], "13:37:01", "-29:51:57", 314.58, 31.97),  # 1', so to whole seconds
+        # Galactic coordinates combine both, so are given to the coarser of the two
+        ([9], [5], "13:37:00.9192", "-29:51:57", 314.5836, 31.9727),
+        # Without a precision, to the most precision given: 1 mas
+        (MASKED, MASKED, "13:37:00.9192", "-29:51:56.740", 314.5835776, 31.9726999),
+    ],
+)
+def test_simbad_position_is_given_to_its_precision(
+    simbad_clients, ned, ra_prec, dec_prec, ra_str, dec_str, gal_l, gal_b
+):
+    cds, *_ = simbad_clients
+    cds.query_object.return_value = simbad_result(ra_prec=ra_prec, dec_prec=dec_prec)
+
+    icrs = get_coordinates("M83", ReferenceFrame.equatorial).reference_coordinate
+    galactic = get_coordinates("M83", ReferenceFrame.galactic).reference_coordinate
+
+    assert icrs == ICRSCoordinates(ra_str=ra_str, dec_str=dec_str)
+    assert galactic == GalacticCoordinates(l=gal_l, b=gal_b)
+
+
+def test_found_in_ned_galactic(simbad_clients, ned):
+    cds, *_ = simbad_clients
+    cds.query_object.return_value = EMPTY_SIMBAD_RESULT
+    ned.query_object.return_value = NED_RESULT
+
+    result = get_coordinates("M83", ReferenceFrame.galactic)
+
+    # To the 5 decimal places of a degree NED gives positions to
+    assert result.reference_coordinate == GalacticCoordinates(l=314.58379, b=31.97301)
+
+
 def test_not_found_in_simbad_found_in_ned(simbad_clients, ned):
-    cds, harvard = simbad_clients
+    cds, *mirrors = simbad_clients
     cds.query_object.return_value = EMPTY_SIMBAD_RESULT
     ned.query_object.return_value = NED_RESULT
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
     assert result == TEST_NED_TARGET_WITH_REDSHIFT
-    # The mirror is only for when CDS can't be reached, not for objects it doesn't have
-    harvard.query_object.assert_not_called()
+    # The mirrors are only for when CDS can't be reached, not for objects it doesn't have
+    for mirror in mirrors:
+        mirror.query_object.assert_not_called()
 
 
 def test_found_in_ned_without_redshift(simbad_clients, ned):
-    cds, _ = simbad_clients
+    cds, *_ = simbad_clients
     cds.query_object.return_value = EMPTY_SIMBAD_RESULT
     ned.query_object.return_value = NED_RESULT_WITHOUT_REDSHIFT
 
@@ -160,7 +240,7 @@ def test_found_in_ned_without_redshift(simbad_clients, ned):
 
 
 def test_not_found_in_simbad_or_ned(simbad_clients, ned):
-    cds, _ = simbad_clients
+    cds, *_ = simbad_clients
     cds.query_object.return_value = EMPTY_SIMBAD_RESULT
     ned.query_object.side_effect = NED_NOT_FOUND_ERROR
 
@@ -181,14 +261,46 @@ def test_not_found_in_simbad_or_ned(simbad_clients, ned):
     ],
 )
 def test_simbad_cds_unavailable_uses_harvard_mirror(simbad_clients, ned, error):
-    cds, harvard = simbad_clients
+    cds, harvard, idia = simbad_clients
     cds.query_object.side_effect = error
     harvard.query_object.return_value = SIMBAD_RESULT_WITH_VELOCITY
 
     result = get_coordinates("M83", ReferenceFrame.equatorial)
 
     assert result == TEST_TARGET_WITH_VELOCITY
+    idia.query_object.assert_not_called()
     ned.query_object.assert_not_called()
+
+
+def test_simbad_cds_and_harvard_unavailable_uses_idia_mirror(simbad_clients, ned):
+    cds, harvard, idia = simbad_clients
+    cds.query_object.side_effect = DALServiceError("Connection failed")
+    harvard.query_object.side_effect = requests.ReadTimeout("Read timed out.")
+    idia.query_object.return_value = SIMBAD_RESULT_WITH_VELOCITY
+
+    result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    assert result == TEST_TARGET_WITH_VELOCITY
+    ned.query_object.assert_not_called()
+
+
+def test_simbad_servers_are_tried_in_the_configured_order(simbad_clients, ned):
+    cds, harvard, idia = simbad_clients
+    idia.query_object.return_value = SIMBAD_RESULT_WITH_VELOCITY
+
+    with use_simbad_servers(("simbad.idia.ac.za", "simbad.cds.unistra.fr")):
+        result = get_coordinates("M83", ReferenceFrame.equatorial)
+
+    assert result == TEST_TARGET_WITH_VELOCITY
+    cds.query_object.assert_not_called()
+    harvard.query_object.assert_not_called()
+
+
+def test_simbad_servers_are_read_from_the_environment(monkeypatch):
+    # As the Helm chart sets it, from a list joined with commas
+    monkeypatch.setenv("SIMBAD_SERVERS", "simbad.idia.ac.za, simbad.cds.unistra.fr")
+
+    assert Settings().simbad_servers == ("simbad.idia.ac.za", "simbad.cds.unistra.fr")
 
 
 def test_simbad_unavailable_found_in_ned(simbad_clients, ned):
@@ -225,7 +337,7 @@ def test_simbad_unavailable_not_found_in_ned(simbad_clients, ned):
     ],
 )
 def test_ned_unavailable_not_found_in_simbad(simbad_clients, ned, error):
-    cds, _ = simbad_clients
+    cds, *_ = simbad_clients
     cds.query_object.return_value = EMPTY_SIMBAD_RESULT
     ned.query_object.side_effect = error
 
@@ -271,24 +383,26 @@ def test_simbad_client_setup_requests_time_out(sent_requests):
     with pytest.raises(CatalogueUnavailableError):
         lookup_in_simbad("M83")
 
-    assert {urlsplit(url).hostname for url, _ in sent_requests} == set(SIMBAD_SERVERS)
+    assert {urlsplit(url).hostname for url, _ in sent_requests} == set(
+        get_settings().simbad_servers
+    )
     assert all(timeout == CATALOGUE_TIMEOUT_S for _, timeout in sent_requests)
 
 
 # Skip the requests made while setting up the client so only the lookup's query is sent
 @mock.patch.object(SimbadClass, "hardlimit", 10000)
 @mock.patch.object(SimbadClass, "add_votable_fields")
-def test_simbad_query_times_out(mock_add_votable_fields, sent_requests):
+@pytest.mark.parametrize("server", DEFAULT_SIMBAD_SERVERS)
+def test_simbad_query_times_out(mock_add_votable_fields, server, sent_requests):
     # Call the uncached function so the client isn't kept for other tests
-    client = _simbad_client.__wrapped__("simbad.harvard.edu")
+    client = _simbad_client.__wrapped__(server)
 
     with pytest.raises((DALAccessError, requests.RequestException)):
         client.query_object("M83")
 
-    mock_add_votable_fields.assert_called_once_with("velocity")
-    assert sent_requests == [
-        ("https://simbad.harvard.edu/simbad/sim-tap/sync", CATALOGUE_TIMEOUT_S)
-    ]
+    mock_add_votable_fields.assert_called_once_with("velocity", "ra_prec", "dec_prec")
+    # Each client queries its own server, including mirrors astroquery doesn't list
+    assert sent_requests == [(f"https://{server}/simbad/sim-tap/sync", CATALOGUE_TIMEOUT_S)]
 
 
 def test_timeout_adapter_only_sets_missing_timeout():

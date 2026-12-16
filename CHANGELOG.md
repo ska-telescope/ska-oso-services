@@ -46,6 +46,25 @@ Unreleased
   User Portal group, which gives them access, and no longer saves them on the panel in the ODA.
 * Members of a panel can download the documents of proposals assigned to that panel.
 
+18.1.0
+******
+* Updates coordinate lookups to give coordinates to the precision of the catalogue position
+* Updates SIMBAD lookups to round radial velocities and redshifts to the precision SIMBAD gives them
+* Updates to ODA v21
+
+18.0.0
+******
+* Updated to ska-ost-osd 8.0.0, using its repository and views in place of osdmapper's own models.
+* Adds SIMBAD's IDIA mirror (`simbad.idia.ac.za`) for coordinate lookups, tried after the CDS server and Harvard mirror by default
+* Adds the `rest.simbadServers` Helm value (environment variable `SIMBAD_SERVERS`) to set the SIMBAD servers and the order they are tried in.
+* Adds the `global.oso.osd_tmdata` Helm value (environment variable `OSD_TMDATA`) to read the OSD's tmdata from other TMData sources
+* [BREAKING] `GET /prsls/osd/{cycle_id}` now takes the cycle's ID rather than its number 
+* `GET /visibility` and `render_svg` now default `min_elevation_deg` to the array's minimum elevation in the OSD, currently 15° for Mid and 45° for Low, instead of 20° for both
+
+17.2.2
+******
+* [BUGFIX] Update ska-db-oda chart to 20.0.1 which exposes the `adoptExisting` fix on the `PGDBInstance`
+
 17.2.1
 ******
 * [BUGFIX] fixed station bandwidth validation that was failing due to the move to 0-based ``substation_id`` values
