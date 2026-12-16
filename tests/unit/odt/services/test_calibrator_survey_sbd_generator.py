@@ -70,6 +70,7 @@ class TestGenerateGSMSBDs:
         assert_json_is_equal(
             sbds[0].model_dump_json(),
             expected_json,
+            exclude_paths=["root['sbd_id']"],
         )
 
 

@@ -1,6 +1,6 @@
 {
   "interface": "https://schema.skao.int/ska-oso-pdm-prj/0.1",
-  "prj_id": "prj-mvp01-20220923-00001",
+  "prj_id": "prj-t0001mvp",
   "name": "SKA Mid Project",
   "metadata": {
     "version": 1,

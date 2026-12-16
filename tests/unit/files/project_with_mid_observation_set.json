@@ -10,7 +10,7 @@
   },
   "obs_blocks": [
     {
-      "obs_block_id": "obs-block-00001",
+      "obs_block_id": "ob-t00001",
       "science_programmes": [
         {
           "observation_sets": [
@@ -99,7 +99,11 @@
                 "weight": {
                   "weighting": "natural"
                 },
-                "polarisations": ["I", "Q", "U"],
+                "polarisations": [
+                  "I",
+                  "Q",
+                  "U"
+                ],
                 "channels_out": 12,
                 "fit_spectral_pol": 3
               }
@@ -110,29 +114,29 @@
               "observation_set_ref": "obs-02o2ac",
               "data_product_ref": "SDP-1",
               "target_ref": "47 tuc",
-              "result": {
+              "sens_calc_result": {
                 "supplied_type": "sensitivity",
-                "continuum": {
+                "continuum_confusion_noise": {
+                  "value": 0,
+                  "unit": "Jy / beam"
+                },
+                "synthesized_beam_size": {
+                  "continuum": "0.42 x 0.28",
+                  "spectral": "0.68 x 0.44",
+                  "unit": "arcsec²"
+                },
+                "spectral_confusion_noise": {
+                  "value": 0,
+                  "unit": "Jy / beam"
+                },
+                "continuum_integration_time": {
                   "value": 1,
                   "unit": "h"
                 },
-                "spectral": {
+                "spectral_integration_time": {
                   "value": 1,
                   "unit": "h"
                 }
-              },
-              "continuum_confusion_noise": {
-                "value": 0,
-                "unit": "Jy / beam"
-              },
-              "synthesized_beam_size": {
-                "continuum": "0.42 x 0.28",
-                "spectral": "0.68 x 0.44",
-                "unit": "arcsec²"
-              },
-              "spectral_confusion_noise": {
-                "value": 0,
-                "unit": "Jy / beam"
               }
             }
           ]
@@ -174,7 +178,7 @@
                 "effective_resolution": "13.44 kHz (3.4 km/s)",
                 "image_weighting": "uniform",
                 "robust": "0",
-                "spectral_averaging":1
+                "spectral_averaging": 1
               }
             }
           ],
@@ -213,7 +217,7 @@
               "observation_set_ref": "obs-WdyixQ",
               "data_product_ref": "SDP-1",
               "target_ref": "target42",
-              "result": {
+              "sens_calc_result": {
                 "supplied_type": "integration_time",
                 "weighted_continuum_sensitivity": {
                   "value": 91.53111077397777,
@@ -235,20 +239,20 @@
                   "continuum": 1478.532987240515,
                   "spectral": 40411.17063085373,
                   "unit": "K"
+                },
+                "continuum_confusion_noise": {
+                  "value": 0,
+                  "unit": "Jy / beam"
+                },
+                "synthesized_beam_size": {
+                  "continuum": "0.28 x 0.19",
+                  "spectral": "0.45 x 0.30",
+                  "unit": "arcsec²"
+                },
+                "spectral_confusion_noise": {
+                  "value": 0,
+                  "unit": "Jy / beam"
                 }
-              },
-              "continuum_confusion_noise": {
-                "value": 0,
-                "unit": "Jy / beam"
-              },
-              "synthesized_beam_size": {
-                "continuum": "0.28 x 0.19",
-                "spectral": "0.45 x 0.30",
-                "unit": "arcsec²"
-              },
-              "spectral_confusion_noise": {
-                "value": 0,
-                "unit": "Jy / beam"
               }
             }
           ]

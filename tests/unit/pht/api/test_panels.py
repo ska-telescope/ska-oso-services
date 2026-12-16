@@ -1,11 +1,14 @@
-import uuid
 from datetime import UTC, datetime
 from http import HTTPStatus
 from unittest import mock
 
+import pytest
 from ska_db_oda.repository.domain import UniqueConstraintViolation
+from ska_oso_pdm.proposal_management.panel import ReviewerAssignment
 
+from ska_oso_services.common.error_handling import NotFoundError
 from ska_oso_services.pht.api import panels as panels_api
+from ska_oso_services.pht.service.user_portal import PanelGroupsTuple, UserPortalUnavailableError
 from tests.conftest import PHT_BASE_API_URL
 from tests.unit.util import REVIEWERS, TestDataFactory, assert_json_is_equal
 
@@ -14,6 +17,7 @@ HEADERS = {"Content-type": "application/json"}
 MODULE = "ska_oso_services.pht.api.panels"
 
 
+@pytest.mark.skip(reason="Disabled (501) until reviewer access is redesigned")
 class TestPanelsUpdateAPI:
     @mock.patch(f"{MODULE}.oda.uow", autospec=True)
     def test_update_panel_id_mismatch_returns_422(self, mock_uow, client):
@@ -84,9 +88,9 @@ class TestPanelsUpdateAPI:
 
         assigned_on = datetime(2025, 1, 1, 0, 0, tzinfo=UTC)
 
-        tech = TestDataFactory.reviewer_assignment(reviewer_id="rvw-001", assigned_on=assigned_on)
+        tech = TestDataFactory.reviewer_assignment(reviewer_id="rvw-x001", assigned_on=assigned_on)
         prop_assign = TestDataFactory.proposal_assignment(
-            prsl_id="prp-001", assigned_on=assigned_on
+            prsl_id="prp-x001", assigned_on=assigned_on
         )
 
         panel_body = TestDataFactory.panel_with_assignment(
@@ -129,8 +133,8 @@ class TestPanelsUpdateAPI:
         # One technical review created
         uow.rvws.add.assert_called_once()
         created_review = uow.rvws.add.call_args[0][0]
-        assert getattr(created_review, "prsl_id", None) == "prp-001"
-        assert getattr(created_review, "reviewer_id", None) == "rvw-001"
+        assert getattr(created_review, "prsl_id", None) == "prp-x001"
+        assert getattr(created_review, "reviewer_id", None) == "rvw-x001"
 
         uow.panels.add.assert_called_once()
         uow.commit.assert_called_once()
@@ -148,7 +152,7 @@ class TestPanelsUpdateAPI:
         mock_mint_skuid.return_value = "pnld-123"
 
         existing_tech_review = TestDataFactory.reviews(
-            review_id="rvw-existing",
+            review_id="rvw-ex1st1ng",
             reviewer_id="rev-001",
         )
 
@@ -206,17 +210,17 @@ class TestPanelsUpdateAPI:
         mock_uow().__enter__.return_value = uow
 
         existing_decision = TestDataFactory.panel_decision(
-            panel_id="pnl-texist",
-            decision_id="pnld-001",
+            panel_id="pnl-tex1st",
+            decision_id="pnld-x001",
         )
 
         panel_body = TestDataFactory.panel_with_assignment(
-            panel_id="pnl-texist",
+            panel_id="pnl-tex1st",
             name="Cosmology",
         )
 
         persisted_panel = TestDataFactory.panel_with_assignment(
-            panel_id="pnl-texist",
+            panel_id="pnl-tex1st",
             name="Cosmology",
         )
         uow.panels.get.return_value = persisted_panel
@@ -254,7 +258,7 @@ class TestPanelsUpdateAPI:
         uow = mock.MagicMock()
         mock_uow().__enter__.return_value = uow
 
-        mock_mint_skuid.return_value = "pnld-0001"
+        mock_mint_skuid.return_value = "pnld-x0001"
 
         assigned_on = datetime(2025, 1, 1, tzinfo=UTC)
         sci = TestDataFactory.reviewer_assignment(
@@ -299,7 +303,7 @@ class TestPanelsUpdateAPI:
         uow.pnlds.add.assert_called_once()
 
         created = uow.pnlds.add.call_args[0][0]
-        assert created.decision_id == "pnld-0001"
+        assert created.decision_id == "pnld-x0001"
         assert created.prsl_id == "prp-t001test"
         assert mock_mint_skuid.call_count == 2
 
@@ -381,7 +385,7 @@ class TestPanelsUpdateAPI:
         mock_mint_skuid.return_value = "pnld-123"
 
         existing_sci_review = TestDataFactory.reviews(
-            review_id="rvw-existing-sci",
+            review_id="rvw-ex1st1ngsc1",
             reviewer_id="rev-sci-001",
         )
 
@@ -439,7 +443,7 @@ class TestPanelsUpdateAPI:
         uow_mock = mock.MagicMock()
         mock_uow.return_value.__enter__.return_value = uow_mock
 
-        body_panel_id = "pnl-tbody"
+        body_panel_id = "pnl-tb0dy"
         path_panel_id = "pnl-tpath"
         panel_obj = TestDataFactory.panel(
             panel_id=body_panel_id,
@@ -460,11 +464,10 @@ class TestPanelsUpdateAPI:
 
 
 class TestPanelsAPI:
+    @mock.patch(f"{MODULE}.UserPortalService.create_panel_groups", new_callable=mock.AsyncMock)
     @mock.patch(f"{MODULE}.oda.uow")
-    def test_panels_post_success(self, mock_uow, client):
-        panel = TestDataFactory.panel_basic(
-            panel_id=f"pnl-test-{uuid.uuid4().hex[:8]}", name="Galaxy"
-        )
+    def test_panels_post_success(self, mock_uow, mock_create_panel_groups, client):
+        panel = TestDataFactory.panel_basic(panel_id="pnl-123", name="Galaxy")
 
         uow_mock = mock.MagicMock()
         uow_mock.panels.add.return_value = panel
@@ -479,9 +482,63 @@ class TestPanelsAPI:
         result = response.json()
         assert panel.panel_id == result
 
+    @mock.patch(f"{MODULE}.UserPortalService.create_membership", new_callable=mock.AsyncMock)
+    @mock.patch(f"{MODULE}.UserPortalService.create_panel_groups", new_callable=mock.AsyncMock)
+    @mock.patch(f"{MODULE}.oda.uow")
+    def test_panels_post_makes_reviewers_group_members_not_oda_records(
+        self, mock_uow, mock_create_panel_groups, mock_create_membership, client
+    ):
+        panel = TestDataFactory.panel_basic(panel_id="pnl-t1", name="Galaxy")
+        panel.sci_reviewers = [
+            ReviewerAssignment(reviewer_id="sci-1"),
+            ReviewerAssignment(reviewer_id="both"),
+        ]
+        panel.tech_reviewers = [ReviewerAssignment(reviewer_id="both")]
+        uow_mock = mock.MagicMock()
+        uow_mock.panels.add.side_effect = lambda saved, _user_id: saved
+        mock_uow().__enter__.return_value = uow_mock
+        mock_create_panel_groups.return_value = PanelGroupsTuple(
+            read="app:pht:pnl-t1", admin="app:pht:pnl-t1/w/a"
+        )
+
+        response = client.post(
+            f"{PANELS_API_URL}/create", content=panel.model_dump_json(), headers=HEADERS
+        )
+
+        assert response.status_code == HTTPStatus.OK, response.text
+        saved = uow_mock.panels.add.call_args.args[0]
+        assert (saved.sci_reviewers, saved.tech_reviewers) == ([], [])
+        # Each reviewer once, in the panel's base group
+        added = [c.args[:2] for c in mock_create_membership.await_args_list]
+        assert added == [("app:pht:pnl-t1", "both"), ("app:pht:pnl-t1", "sci-1")]
+
+    @mock.patch(f"{MODULE}.UserPortalService.create_membership", new_callable=mock.AsyncMock)
+    @mock.patch(f"{MODULE}.UserPortalService.create_panel_groups", new_callable=mock.AsyncMock)
+    @mock.patch(f"{MODULE}.oda.uow")
+    def test_panels_post_commits_nothing_if_the_portal_fails(
+        self, mock_uow, mock_create_panel_groups, mock_create_membership, client
+    ):
+        panel = TestDataFactory.panel_basic(panel_id="pnl-t1", name="Galaxy")
+        panel.sci_reviewers = [ReviewerAssignment(reviewer_id="unknown-user")]
+        uow_mock = mock.MagicMock()
+        uow_mock.panels.add.side_effect = lambda saved, _user_id: saved
+        mock_uow().__enter__.return_value = uow_mock
+        mock_create_panel_groups.return_value = PanelGroupsTuple(
+            read="app:pht:pnl-t1", admin="app:pht:pnl-t1/w/a"
+        )
+        mock_create_membership.side_effect = NotFoundError(detail="No member found")
+
+        response = client.post(
+            f"{PANELS_API_URL}/create", content=panel.model_dump_json(), headers=HEADERS
+        )
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+        uow_mock.panels.add.assert_called_once()
+        uow_mock.commit.assert_not_called()
+
     @mock.patch(f"{MODULE}.oda.uow")
     def test_panels_post_duplicate_name(self, mock_uow, client):
-        panel = TestDataFactory.panel_basic(name="dup name", panel_id="pnl-tdupname")
+        panel = TestDataFactory.panel_basic(name="dup name", panel_id="pnl-tdvpname")
 
         uow_mock = mock.MagicMock()
         uow_mock.panels.add.side_effect = UniqueConstraintViolation("You name is duplicated")
@@ -532,6 +589,13 @@ class TestPanelsAPI:
 
 
 class TestPanelsGenerateAPI:
+    @pytest.fixture(autouse=True)
+    def create_panel_groups(self):
+        with mock.patch(
+            f"{MODULE}.UserPortalService.create_panel_groups", new_callable=mock.AsyncMock
+        ) as create_panel_groups:
+            yield create_panel_groups
+
     # No existing SV panel -> create & return new id
     @mock.patch("ska_oso_services.pht.api.panels.oda.uow")
     def test_generate_sv_creates_when_missing(self, mock_uow, client):
@@ -543,13 +607,13 @@ class TestPanelsGenerateAPI:
         uow.panels.query.return_value = []
 
         categories_found = [
-            [TestDataFactory.panel_basic(panel_id=f"panel-{i}", name=name)]
+            [TestDataFactory.panel_basic(panel_id=f"pnl-{i}", name=name)]
             for i, name in enumerate(panels_api.PANEL_NAME_POOL, start=1)
         ]
         uow.panels.query.side_effect = [sv_not_found, *categories_found]
         # Panels.add will be called only for SV in this scenario
         uow.panels.add.return_value = TestDataFactory.panel_basic(
-            panel_id="panel-888", name=panels_api.SV_NAME
+            panel_id="pnl-888", name=panels_api.SV_NAME
         )
 
         resp = client.post(f"{PANELS_API_URL}/generate")
@@ -585,7 +649,7 @@ class TestPanelsGenerateAPI:
 
         # Panels.add will be called for SV + each category.
         uow.panels.add.side_effect = [
-            TestDataFactory.panel_basic(panel_id=f"panel-{i}", name=name)
+            TestDataFactory.panel_basic(panel_id=f"pnl-{i}", name=name)
             for i, name in enumerate([panels_api.SV_NAME, *panels_api.PANEL_NAME_POOL], start=1)
         ]
 
@@ -608,7 +672,9 @@ class TestPanelsGenerateAPI:
 
     # Missing Category: Creates only missing panels from PANEL_NAME_POOL
     @mock.patch("ska_oso_services.pht.api.panels.oda.uow")
-    def test_generate_categories_creates_missing_only(self, mock_uow, client, monkeypatch):
+    def test_generate_categories_creates_missing_only(
+        self, mock_uow, client, monkeypatch, create_panel_groups
+    ):
         uow = mock.MagicMock()
         mock_uow.return_value.__enter__.return_value = uow
 
@@ -622,8 +688,8 @@ class TestPanelsGenerateAPI:
         # SV exists -> do NOT create.
         # Then per-category: Cosmology exists, Stars missing, Transients missing.
         uow.panels.query.side_effect = [
-            [TestDataFactory.panel_basic(panel_id="sv-1")],  # SV exists
-            [TestDataFactory.panel_basic(panel_id="panel-cosmology")],  # Cosmology exists
+            [TestDataFactory.panel_basic(panel_id="pnl-sv1")],  # SV exists
+            [TestDataFactory.panel_basic(panel_id="pnl-c0sm010gy")],  # Cosmology exists
             [],  # Stars missing
             [],  # Transients missing
         ]
@@ -642,9 +708,33 @@ class TestPanelsGenerateAPI:
 
         uow.commit.assert_called_once()
 
+        # ...each with its portal groups
+        created_ids = [call.args[0].panel_id for call in uow.panels.add.call_args_list]
+        assert [call.args[0] for call in create_panel_groups.await_args_list] == created_ids
+
+    @mock.patch("ska_oso_services.pht.api.panels.oda.uow")
+    def test_generate_commits_nothing_if_a_group_fails(
+        self, mock_uow, client, monkeypatch, create_panel_groups
+    ):
+        uow = mock.MagicMock()
+        mock_uow.return_value.__enter__.return_value = uow
+        monkeypatch.setattr(panels_api, "PANEL_NAME_POOL", ["Stars", "Transients"], raising=True)
+        # SV exists, both categories missing
+        uow.panels.query.side_effect = [[TestDataFactory.panel_basic(panel_id="pnl-sv1")], [], []]
+        create_panel_groups.side_effect = [None, UserPortalUnavailableError("portal down")]
+
+        resp = client.post(f"{PANELS_API_URL}/generate")
+
+        assert resp.status_code == HTTPStatus.BAD_GATEWAY
+        # Both panels were added, but leaving the UoW without committing rolls them back
+        assert uow.panels.add.call_count == 2
+        uow.commit.assert_not_called()
+
     # SV & Category: All exist -> no creation, no commit
     @mock.patch("ska_oso_services.pht.api.panels.oda.uow")
-    def test_generate_sv_categories_all_exist_noop(self, mock_uow, client, monkeypatch):
+    def test_generate_sv_categories_all_exist_noop(
+        self, mock_uow, client, monkeypatch, create_panel_groups
+    ):
         uow = mock.MagicMock()
         mock_uow.return_value.__enter__.return_value = uow
 
@@ -658,7 +748,7 @@ class TestPanelsGenerateAPI:
 
         uow.panels.query.side_effect = [
             [TestDataFactory.panel_basic(panel_id="pnl-tsv")],  # SV exists
-            [TestDataFactory.panel_basic(panel_id="pnl-tcosmology")],  # Cosmology exists
+            [TestDataFactory.panel_basic(panel_id="pnl-tc0sm010gy")],  # Cosmology exists
             [TestDataFactory.panel_basic(panel_id="pnl-tstars")],  # Stars exist
         ]
 
@@ -671,6 +761,7 @@ class TestPanelsGenerateAPI:
 
         uow.panels.add.assert_not_called()
         uow.commit.assert_not_called()
+        create_panel_groups.assert_not_awaited()
 
     # Case-insensitive + trim
     @mock.patch("ska_oso_services.pht.api.panels.oda.uow")
@@ -680,8 +771,8 @@ class TestPanelsGenerateAPI:
 
         # SV missing, then each category lookup (all exist, so no category created)
         uow.panels.query.side_effect = [[]] + [  # SV does not exist
-            [TestDataFactory.panel_basic(panel_id=f"panel-{name}", name=name)]
-            for name in panels_api.PANEL_NAME_POOL
+            [TestDataFactory.panel_basic(panel_id=f"pnl-t{i}", name=name)]
+            for i, name in enumerate(panels_api.PANEL_NAME_POOL)
         ]
 
         # Mock return for SV creation
@@ -710,6 +801,7 @@ class TestPanelsGenerateAPI:
         uow.commit.assert_called_once()
 
 
+@pytest.mark.skip(reason="Disabled (501) until reviewer access is redesigned")
 class TestPanelsAssignmentsAPI:
     # --------------------------------------------------------------------
     # SV: existing SV panel & NO submitted proposals--> return panel_id (str)
@@ -873,7 +965,7 @@ class TestPanelsAssignmentsAPI:
             TestDataFactory.proposal(prsl_id="s1"),
         ]
         uow.panels.query.side_effect = [
-            [TestDataFactory.panel_basic(panel_id="pnl-tcosmo")],  # Cosmology exists
+            [TestDataFactory.panel_basic(panel_id="pnl-tc0sm0")],  # Cosmology exists
             [],  # Stars missing
         ]
 
@@ -883,7 +975,7 @@ class TestPanelsAssignmentsAPI:
         }
 
         cosmo_panel = TestDataFactory.panel_with_assignment(
-            panel_id="pnl-tcosmo",
+            panel_id="pnl-tc0sm0",
             name="Cosmology",
             proposals=[],
             sci_reviewers=[TestDataFactory.reviewer_assignment(reviewer_id="keep-sci")],
@@ -895,7 +987,7 @@ class TestPanelsAssignmentsAPI:
 
         mock_build_resp.return_value = [
             {
-                "panel_id": "pnl-tcosmo",
+                "panel_id": "pnl-tc0sm0",
                 "name": "Cosmology",
                 "proposals_added": 1,
                 "total_proposals_after": 1,
@@ -973,6 +1065,7 @@ class TestPanelsAssignmentsAPI:
         assert mock_build_resp.call_args[0][0] == {}
 
 
+@pytest.mark.skip(reason="Disabled (501) until reviewer access is redesigned")
 class TestPanelsUpdateStatusTransitions:
     # 1) ADD PROPOSAL -> UNDER REVIEW
     @mock.patch(f"{MODULE}.ensure_decision_exist_or_create", autospec=True)
@@ -999,7 +1092,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted: only p1
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-xyz",
+            panel_id="pnl-xyz",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1011,7 +1104,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming adds p2
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-xyz",
+            panel_id="pnl-xyz",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1062,7 +1155,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted: {p1, p2}
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-abc",
+            panel_id="pnl-abc",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1077,7 +1170,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming removes p2 -> {p1}
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-abc",
+            panel_id="pnl-abc",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1126,7 +1219,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted current panel: empty
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-a",
+            panel_id="pnl-a",
             name="Cosmology",
             proposals=[],
         )
@@ -1134,7 +1227,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming tries to add pX
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-a",
+            panel_id="pnl-a",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1145,7 +1238,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Another panel already has pX
         other = TestDataFactory.panel_with_assignment(
-            panel_id="panel-b",
+            panel_id="pnl-b",
             name="Stars",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1184,7 +1277,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted had p1
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-c",
+            panel_id="pnl-c",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1196,14 +1289,14 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming removes p1 -> {}
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-c",
+            panel_id="pnl-c",
             name="Cosmology",
             proposals=[],
         )
 
         # Another panel still has p1
         other = TestDataFactory.panel_with_assignment(
-            panel_id="panel-d",
+            panel_id="pnl-d",
             name="Stars",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1230,3 +1323,21 @@ class TestPanelsUpdateStatusTransitions:
             assert "prp-tp1" not in ids
 
         uow.commit.assert_called_once()
+
+
+class TestReviewerAssignmentDisabled:
+    @pytest.mark.parametrize(
+        "method, path",
+        [("PUT", f"{PANELS_API_URL}/pnl-t1"), ("POST", f"{PANELS_API_URL}/assignments")],
+    )
+    @mock.patch(f"{MODULE}.oda.uow")
+    def test_returns_not_implemented_without_touching_the_oda(
+        self, mock_uow, client, method, path
+    ):
+        panel = TestDataFactory.panel_basic(panel_id="pnl-t1", name="Galaxy")
+
+        response = client.request(method, path, content=panel.model_dump_json(), headers=HEADERS)
+
+        assert response.status_code == HTTPStatus.NOT_IMPLEMENTED
+        assert "reviewer access" in response.json()["detail"]
+        mock_uow.assert_not_called()

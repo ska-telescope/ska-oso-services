@@ -53,7 +53,7 @@ class TestGenerateFrequencySweep:
         assert_json_is_equal(
             sbd.model_dump_json(),
             expected_json,
-            exclude_paths=["root['mccs_allocation']['mccs_allocation_id']"],
+            exclude_paths=["root['sbd_id']", "root['mccs_allocation']['mccs_allocation_id']"],
         )
 
     @mock.patch(f"{MODULE}.generate_csp_configuration_id")

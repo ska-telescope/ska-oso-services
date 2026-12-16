@@ -11,8 +11,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException
 from ska_aaa_authhelpers import AuthContext, Role
 from ska_db_oda.common.uow import UnitOfWork
+from ska_db_oda.postgres.mapping import StatusLabel
 from ska_db_oda.repository.status import Status
-from ska_oso_pdm.entity_status_history import SBDStatus
 from ska_oso_pdm.sb_definition import SBDefinition
 from starlette.responses import Response
 
@@ -116,7 +116,7 @@ def sbds_post(
     validate_and_raise_exception(sbd)
 
     with oda as uow:
-        if sbd.sbd_id is not None and sbd.sbd_id in uow.sbds:
+        if sbd.sbd_id in uow.sbds:
             raise DuplicateError(detail=("sbd_id already present in the ODA."))
 
         updated_sbd = uow.sbds.add(sbd, user=auth.user_id)
@@ -202,7 +202,7 @@ def sbds_status_set_ready(
     with oda as uow:
         uow.status.update_status(
             entity_id=identifier,
-            status=SBDStatus.READY,
+            status=StatusLabel.READY,
             updated_by=auth.user_id,
         )
         uow.commit()
@@ -229,7 +229,7 @@ def sbds_status_set_draft(
     with oda as uow:
         uow.status.update_status(
             entity_id=identifier,
-            status=SBDStatus.DRAFT,
+            status=StatusLabel.DRAFT,
             updated_by=auth.user_id,
         )
         uow.commit()

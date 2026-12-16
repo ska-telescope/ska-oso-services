@@ -336,7 +336,7 @@ def prjs_post(
             prj.obs_blocks = [empty_observing_block()]
 
     with oda as uow:
-        if prj.prj_id is not None and prj.prj_id in uow.prjs:
+        if prj.prj_id in uow.prjs:
             raise DuplicateError(detail=("prj_id already present in the ODA."))
 
         updated_prj = uow.prjs.add(prj, user=auth.user_id)
