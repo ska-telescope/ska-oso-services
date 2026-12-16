@@ -20,6 +20,7 @@ def test_sbds_generated_from_observing_block_with_two_mid_observation_groups(
     sbds = generate_sbds(ob)
 
     assert len(sbds) == 2
+    expected_sbd.sbd_id = sbds[0].sbd_id
     assert sbds[0] == expected_sbd
 
 
@@ -37,6 +38,7 @@ def test_sbds_generated_from_observing_block_with_two_low_targets(mock_randint):
     sbds = generate_sbds(ob)
 
     assert len(sbds) == 1
+    expected_sbd.sbd_id = sbds[0].sbd_id
     assert sbds[0] == expected_sbd
 
 

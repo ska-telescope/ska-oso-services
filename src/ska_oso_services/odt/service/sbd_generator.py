@@ -367,7 +367,9 @@ def _scan_time_ms_from_science_programme(
             for result_detail in science_programme.result_details
             if result_detail.target_ref == target_id
         )
-        return TimedeltaMs(milliseconds=result_for_target.result.continuum.to(u.ms).value)
+        # A supplied sensitivity gives IntegrationTimeResults from the sensitivity calculator
+        integration_time = result_for_target.sens_calc_result.continuum_integration_time
+        return TimedeltaMs(milliseconds=integration_time.to(u.ms).value)
 
 
 def _dish_allocation(subarray: SubArrayMID, scan_sequence: list[ScanDefinition]) -> DishAllocation:

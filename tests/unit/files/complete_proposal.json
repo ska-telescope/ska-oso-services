@@ -37,7 +37,7 @@
 			}
 		]
 	},
-	"observation_info":{
+	"observation_info": {
 		"targets": [
 			{
 				"target_id": "M1",
@@ -52,9 +52,9 @@
 					]
 				},
 				"reference_coordinate": {
-                  "kind": "icrs",
-                  "ra": "16:40:00.0",
-                  "dec": "30:00:00.0"
+					"kind": "icrs",
+					"ra": "16:40:00.0",
+					"dec": "30:00:00.0"
 				},
 				"radial_velocity": {
 					"quantity": {
@@ -79,9 +79,9 @@
 					]
 				},
 				"reference_coordinate": {
-                  "kind": "icrs",
-                  "ra": "16:40:00.0",
-                  "dec": "30:00:00.0"
+					"kind": "icrs",
+					"ra": "16:40:00.0",
+					"dec": "30:00:00.0"
 				},
 				"radial_velocity": {
 					"quantity": {
@@ -170,7 +170,7 @@
 					"spectral_resolution": "DUMMY",
 					"effective_resolution": "DUMMY",
 					"spectral_averaging": 3,
-                    "number_of_channels": 10
+					"number_of_channels": 10
 				},
 				"details": "LOW + Zoom"
 			}
@@ -179,23 +179,27 @@
 			{
 				"data_product_id": "SDP-1",
 				"observation_set_ref": "low-001",
-                "script_parameters": {
-                  "kind": "continuum",
-                  "variant": "continuum image",
-                  "image_size": {
-                      "value": 1024.0,
-                      "unit": "pix"
-                  },
-                  "image_cellsize": {
-                      "value": 0.5,
-                      "unit": "arcsec"
-                  },
-                  "weight": {"weighting": "natural"},
-                  "polarisations": ["I"],
-                  "channels_out": 12,
-                  "fit_spectral_pol": 3
-                }
-            }
+				"script_parameters": {
+					"kind": "continuum",
+					"variant": "continuum image",
+					"image_size": {
+						"value": 1024.0,
+						"unit": "pix"
+					},
+					"image_cellsize": {
+						"value": 0.5,
+						"unit": "arcsec"
+					},
+					"weight": {
+						"weighting": "natural"
+					},
+					"polarisations": [
+						"I"
+					],
+					"channels_out": 12,
+					"fit_spectral_pol": 3
+				}
+			}
 		],
 		"data_product_src_nets": [
 			{
@@ -205,9 +209,9 @@
 		"result_details": [
 			{
 				"observation_set_ref": "low-001",
-                "data_product_ref": "SDP-1",
+				"data_product_ref": "SDP-1",
 				"target_ref": "M1",
-				"result": {
+				"sens_calc_result": {
 					"supplied_type": "integration_time",
 					"weighted_continuum_sensitivity": {
 						"value": 0.0,
@@ -229,27 +233,27 @@
 						"continuum": 0.0,
 						"spectral": 0.0,
 						"unit": ""
+					},
+					"continuum_confusion_noise": {
+						"value": 0.0,
+						"unit": ""
+					},
+					"synthesized_beam_size": {
+						"continuum": "0.0",
+						"spectral": "0.0",
+						"unit": "Hz"
+					},
+					"spectral_confusion_noise": {
+						"value": 0.0,
+						"unit": ""
 					}
-				},
-				"continuum_confusion_noise": {
-					"value": 0.0,
-					"unit": ""
-				},
-				"synthesized_beam_size": {
-					"continuum": "0.0",
-					"spectral": "0.0",
-					"unit": "Hz"
-				},
-				"spectral_confusion_noise": {
-					"value": 0.0,
-					"unit": ""
 				}
 			},
 			{
 				"observation_set_ref": "low-001",
-                "data_product_ref": "SDP-1",
+				"data_product_ref": "SDP-1",
 				"target_ref": "M2",
-				"result": {
+				"sens_calc_result": {
 					"supplied_type": "integration_time",
 					"weighted_continuum_sensitivity": {
 						"value": 0.0,
@@ -271,27 +275,27 @@
 						"continuum": 0.0,
 						"spectral": 0.0,
 						"unit": ""
+					},
+					"continuum_confusion_noise": {
+						"value": 0.0,
+						"unit": ""
+					},
+					"synthesized_beam_size": {
+						"continuum": "0.0",
+						"spectral": "0.0",
+						"unit": "Hz"
+					},
+					"spectral_confusion_noise": {
+						"value": 0.0,
+						"unit": ""
 					}
-				},
-				"continuum_confusion_noise": {
-					"value": 0.0,
-					"unit": ""
-				},
-				"synthesized_beam_size": {
-					"continuum": "0.0",
-					"spectral": "0.0",
-					"unit": "Hz"
-				},
-				"spectral_confusion_noise": {
-					"value": 0.0,
-					"unit": ""
 				}
 			},
 			{
 				"observation_set_ref": "low-002",
-                "data_product_ref": "SDP-1",
+				"data_product_ref": "SDP-1",
 				"target_ref": "M2",
-				"result": {
+				"sens_calc_result": {
 					"supplied_type": "integration_time",
 					"weighted_continuum_sensitivity": {
 						"value": 0.0,
@@ -313,20 +317,20 @@
 						"continuum": 0.0,
 						"spectral": 0.0,
 						"unit": ""
+					},
+					"continuum_confusion_noise": {
+						"value": 0.0,
+						"unit": ""
+					},
+					"synthesized_beam_size": {
+						"continuum": "0.0",
+						"spectral": "0.0",
+						"unit": "Hz"
+					},
+					"spectral_confusion_noise": {
+						"value": 0.0,
+						"unit": ""
 					}
-				},
-				"continuum_confusion_noise": {
-					"value": 0.0,
-					"unit": ""
-				},
-				"synthesized_beam_size": {
-					"continuum": "0.0",
-					"spectral": "0.0",
-					"unit": "Hz"
-				},
-				"spectral_confusion_noise": {
-					"value": 0.0,
-					"unit": ""
 				}
 			}
 		]

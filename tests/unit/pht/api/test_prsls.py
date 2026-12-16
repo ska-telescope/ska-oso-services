@@ -723,9 +723,9 @@ class TestGetProposalsByStatus:
 
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_admin_prefers_under_review_then_submitted(self, mock_uow):
-        p_ur = TestDataFactory.complete_proposal(prsl_id="prsl-1", status="under review")
-        p_sub_same = TestDataFactory.complete_proposal(prsl_id="prsl-1", status="submitted")
-        p_sub_other = TestDataFactory.complete_proposal(prsl_id="prsl-2", status="submitted")
+        p_ur = TestDataFactory.complete_proposal(prsl_id="prp-1", status="under review")
+        p_sub_same = TestDataFactory.complete_proposal(prsl_id="prp-1", status="submitted")
+        p_sub_other = TestDataFactory.complete_proposal(prsl_id="prp-2", status="submitted")
 
         uow = mock.MagicMock()
         mock_uow.return_value.__enter__.return_value = uow
@@ -735,14 +735,14 @@ class TestGetProposalsByStatus:
         security = self._security(user_id="admin", is_admin=True, panels={})
         result = get_proposals_by_status(security=security)
 
-        assert [p.prsl_id for p in result] == ["prsl-1", "prsl-2"]
+        assert [p.prsl_id for p in result] == ["prp-1", "prp-2"]
 
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_panel_member_filters_to_panel_proposals(self, mock_uow):
-        p_1 = TestDataFactory.complete_proposal(prsl_id="prsl-1", status="under review")
-        p_2 = TestDataFactory.complete_proposal(prsl_id="prsl-2", status="under review")
+        p_1 = TestDataFactory.complete_proposal(prsl_id="prp-1", status="under review")
+        p_2 = TestDataFactory.complete_proposal(prsl_id="prp-2", status="under review")
 
-        panel = SimpleNamespace(proposals=[SimpleNamespace(prsl_id="prsl-2")])
+        panel = SimpleNamespace(proposals=[SimpleNamespace(prsl_id="prp-2")])
 
         uow = mock.MagicMock()
         uow.panels.get.return_value = panel
@@ -752,12 +752,12 @@ class TestGetProposalsByStatus:
         security = self._security(user_id="member", is_admin=False, panels={"pnl-1": object()})
         result = get_proposals_by_status(security=security)
 
-        assert [p.prsl_id for p in result] == ["prsl-2"]
+        assert [p.prsl_id for p in result] == ["prp-2"]
 
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_panel_groups_without_a_panel_are_skipped(self, mock_uow):
-        p_2 = TestDataFactory.complete_proposal(prsl_id="prsl-2", status="under review")
-        panel = SimpleNamespace(proposals=[SimpleNamespace(prsl_id="prsl-2")])
+        p_2 = TestDataFactory.complete_proposal(prsl_id="prp-2", status="under review")
+        panel = SimpleNamespace(proposals=[SimpleNamespace(prsl_id="prp-2")])
 
         def get(pnl_id):
             if pnl_id == "pnl-1":
@@ -773,7 +773,7 @@ class TestGetProposalsByStatus:
         security = self._security(user_id="member", is_admin=False, panels=panels)
         result = get_proposals_by_status(security=security)
 
-        assert [p.prsl_id for p in result] == ["prsl-2"]
+        assert [p.prsl_id for p in result] == ["prp-2"]
 
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_non_admin_without_panels_gets_empty(self, mock_uow):

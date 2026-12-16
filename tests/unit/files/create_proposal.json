@@ -7,7 +7,8 @@
       "proposal_type": {
         "main_type": "standard_proposal",
         "attributes": ["coordinated_proposal"]
-      }
+      },
+      "abstract": "A survey of the Milky Way's star-forming regions to map their continuum emission and the spectral lines of the gas around them."
     },
     "observation_info":{}
 }
