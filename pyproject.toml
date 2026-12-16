@@ -52,14 +52,14 @@ dev = [
     "ruff>=0.17.4,<0.18.0",
     "deepdiff>=9.0.0,<10.0.0",
     "ska-ser-xray>=0.8.0,<0.9.0",
-    "httpx>=0.28.1,<0.29.0",
+    "httpx>=0.29.0,<0.30.0",
     "anyio>=4.14.1,<5.0.0",
 ]
 docs = [
     "sphinxcontrib-openapi>=0.10.0,<0.11.0",
     "sphinx-pydantic>=0.1.1,<0.2.0",
     "myst-parser>=5.0.0,<6.0.0",
-    "ska-ser-sphinx-theme>=0.2.1,<0.3.0",
+    "ska-ser-sphinx-theme>=1.0.0,<1.1.0",
 ]
 
 [tool.pytest.ini_options]
