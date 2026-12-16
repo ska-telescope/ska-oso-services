@@ -87,6 +87,11 @@ The ODA connection is configured these environment variables and corresponding H
      - Optional - if not set, or the source cannot be reached, the SKA Low stations in the ODT configuration are labelled by their ids
      - ``global.oso.low_layout_tmdata``
      - Optional - default: ``car:ska-telmodel-data?main#tmdata``
+   * - LOW_LAYOUT_PATH
+     - The path of the SKA Low layout within the ``LOW_LAYOUT_TMDATA`` source.
+     - Optional - if the path is not in the source, the SKA Low stations in the ODT configuration are labelled by their ids
+     - ``global.oso.low_layout_path``
+     - Optional - default: ``instrument/ska1_low/layout/low-layout.json``
    * - OSD_TMDATA
      - Comma-separated TMData sources the OSD data is read from, e.g. a commit published to the CAR:
        ``car:ost/ska-ost-osd?~<commit SHA>#tmdata``. It is read once on startup, so a change, or new

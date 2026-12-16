@@ -19,8 +19,6 @@ from ska_oso_services.settings import get_settings
 
 LOGGER = logging.getLogger(__name__)
 
-LOW_LAYOUT_FILE = "instrument/ska1_low/layout/low-layout.json"
-
 # The errors that mean the value could not be retrieved from TMData
 _TMDATA_LOOKUP_ERRORS = (
     # invalid source or key
@@ -58,11 +56,12 @@ def get_low_station_labels() -> dict[int, str]:
     :return: The labels by station id, or an empty dict if the LOW_LAYOUT_TMDATA
         source is not set or the layout could not be retrieved.
     """
+    layout_path = get_settings().low_layout_path
     try:
         tmdata = low_layout_tmdata()
         if tmdata is None:
             return {}
-        layout = tmdata[LOW_LAYOUT_FILE].get_dict()
+        layout = tmdata[layout_path].get_dict()
         return {
             receptor["station_id"]: receptor["station_label"] for receptor in layout["receptors"]
         }
@@ -70,7 +69,7 @@ def get_low_station_labels() -> dict[int, str]:
         LOGGER.warning(
             "Unable to retrieve the SKA Low station labels from %s in TMData source %s. "
             "The stations will be labelled by their ids.",
-            LOW_LAYOUT_FILE,
+            layout_path,
             get_settings().low_layout_tmdata,
             exc_info=True,
         )
