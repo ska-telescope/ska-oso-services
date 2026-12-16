@@ -10,7 +10,6 @@ from types import SimpleNamespace
 
 from deepdiff import DeepDiff
 from ska_aaa_authhelpers.test_helpers import TEST_USER
-from ska_db_oda.repository.domain import set_identifier
 from ska_oso_pdm.builders import low_imaging_sb, mid_imaging_sb
 from ska_oso_pdm.project import Project
 from ska_oso_pdm.proposal import Proposal
@@ -61,7 +60,8 @@ class TestDataFactory:
         without_metadata: bool = False,
     ) -> SBDefinition:
         sbd = mid_imaging_sb()
-        set_identifier(sbd, sbd_id)
+        # The PDM no longer allows a None ID, so None asks for a fresh one
+        sbd.sbd_id = sbd_id if sbd_id is not None else mint_skuid(EntityType.SBD)
 
         if without_metadata:
             sbd.metadata = None
@@ -84,7 +84,7 @@ class TestDataFactory:
         without_metadata: bool = False,
     ) -> SBDefinition:
         sbd = low_imaging_sb()
-        set_identifier(sbd, sbd_id)
+        sbd.sbd_id = sbd_id
 
         if without_metadata:
             sbd.metadata = None
@@ -103,7 +103,7 @@ class TestDataFactory:
         data = load_string_from_file("project.json")
         prj = Project.model_validate_json(data)
 
-        set_identifier(prj, prj_id)
+        prj.prj_id = prj_id if prj_id is not None else mint_skuid(EntityType.PRJ)
         prj.metadata.version = version
 
         for ob in prj.obs_blocks:
@@ -120,7 +120,7 @@ class TestDataFactory:
         data = load_string_from_file("project_with_mid_observation_set.json")
         prj = Project.model_validate_json(data)
 
-        set_identifier(prj, prj_id)
+        prj.prj_id = prj_id if prj_id is not None else mint_skuid(EntityType.PRJ)
         prj.metadata.version = version
 
         prj.prsl_ref = prsl_ref
@@ -139,7 +139,7 @@ class TestDataFactory:
         data = load_string_from_file("project_with_low_observation_set.json")
         prj = Project.model_validate_json(data)
 
-        set_identifier(prj, prj_id)
+        prj.prj_id = prj_id if prj_id is not None else mint_skuid(EntityType.PRJ)
         prj.metadata.version = version
 
         prj.prsl_ref = prsl_ref
@@ -242,7 +242,7 @@ class TestDataFactory:
             "proposals": [],
         }
         panel = Panel.model_validate_json(json.dumps(data))
-        set_identifier(panel, panel_id)
+        panel.panel_id = panel_id
 
         return panel
 
@@ -291,7 +291,7 @@ class TestDataFactory:
         if name is None:
             name = f"Panel {randint(1000, 9999)}"
         data = {
-            "panel_id": "panel-Galactic-2025.2",
+            "panel_id": "pnl-ga1act1c2025",
             "name": name,
             "proposals": [
                 {"prsl_id": prsl_id_1, "assigned_on": "2025-05-21T09:30:00Z"},
@@ -313,7 +313,7 @@ class TestDataFactory:
             ],
         }
         panel = Panel.model_validate_json(json.dumps(data))
-        set_identifier(panel, panel_id)
+        panel.panel_id = panel_id
 
         return panel
 
@@ -342,7 +342,7 @@ class TestDataFactory:
         }
         # Let Pydantic handle nested objects
         panel = Panel.model_validate(data)
-        set_identifier(panel, panel_id)
+        panel.panel_id = panel_id
 
         return panel
 
@@ -421,11 +421,8 @@ class TestDataFactory:
 
 VALID_MID_SBDEFINITION_JSON = TestDataFactory.sbdefinition().model_dump_json()
 VALID_LOW_SBDEFINITION_JSON = TestDataFactory.lowsbdefinition().model_dump_json()
-SBDEFINITION_WITHOUT_ID_JSON = TestDataFactory.sbdefinition(sbd_id=None).model_dump_json()
 SBDEFINITION_WITHOUT_METADATA_JSON = TestDataFactory.sbdefinition(
     without_metadata=True
 ).model_dump_json()
-
-VALID_PROJECT_WITHOUT_ID_JSON = TestDataFactory.project(prj_id=None).model_dump_json()
 
 REVIEWERS = json.loads(load_string_from_file("get_reviewers.json"))

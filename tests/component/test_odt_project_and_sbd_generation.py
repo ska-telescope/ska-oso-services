@@ -10,7 +10,6 @@ from . import ODT_URL, PHT_URL
 def test_project_generated_from_proposal(authrequests):
     # First need to add a proposal to generate from
     proposal = TestDataFactory.complete_proposal()
-    proposal.prsl_id = None
     post_response = authrequests.post(
         f"{PHT_URL}/prsls/create",
         data=proposal.model_dump_json(),

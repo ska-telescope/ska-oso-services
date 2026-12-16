@@ -14,7 +14,7 @@ from ska_oso_pdm.proposal import Proposal
 from ska_oso_pdm.proposal.proposal import ProposalStatus
 from ska_oso_pdm.proposal_management.review import PanelReview
 from ska_ost_osd.osd.exceptions import OSDQueryError
-from ska_ser_skuid import EntityType, ShortSkuid, mint_skuid
+from ska_ser_skuid import EntityType, ShortSkuid
 from sqlalchemy import select
 from starlette.status import HTTP_400_BAD_REQUEST
 
@@ -139,11 +139,9 @@ async def create_proposal(
 
     logger.debug("POST PROPOSAL create")
 
-    # Fixup PDM typing and make this non-nullable
-    if proposal.prsl_id is None:
-        proposal.prsl_id = mint_skuid(EntityType.PRP)
-    else:
-        proposal.prsl_id = ProposalID(proposal.prsl_id)
+    # The PDM also accepts a long-form SKUID: normalise to the short form, which the
+    # proposal's User Portal groups are named with
+    proposal.prsl_id = ProposalID(proposal.prsl_id)
 
     try:
         with oda.uow() as uow:

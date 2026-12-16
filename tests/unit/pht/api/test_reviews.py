@@ -170,7 +170,7 @@ class TestGetReviewAPI:
         """
         Ensure ODANotFound during get() raises NotFoundError (404).
         """
-        review_id = "prp-tmissing-9999"
+        review_id = "prp-tm1ss1ng9999"
 
         uow_mock = mock.MagicMock()
         uow_mock.rvws.get.side_effect = ODANotFound(identifier=review_id)

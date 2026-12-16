@@ -10,7 +10,7 @@
   },
   "obs_blocks": [
     {
-      "obs_block_id": "obs-block-00001",
+      "obs_block_id": "ob-t00001",
       "science_programmes": [
         {
           "observation_sets": [

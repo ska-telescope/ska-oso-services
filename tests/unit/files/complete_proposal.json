@@ -1,10 +1,10 @@
 {
-	"prsl_id": "prp-ska01-202204-01",
+	"prsl_id": "prp-t0001ska",
 	"status": "submitted",
 	"submitted_on": "2022-09-23T15:43:53.971548Z",
 	"submitted_by": "TestUser",
 	"investigator_refs": [
-		"prp-ska01-202204-01"
+		"prp-t0001ska"
 	],
 	"metadata": {
 		"version": 1,
@@ -26,7 +26,7 @@
 		"science_category": "Science Category",
 		"investigators": [
 			{
-				"user_id": "prp-ska01-202204-01",
+				"user_id": "prp-t0001ska",
 				"status": "Pending",
 				"given_name": "Tony",
 				"family_name": "Bennet",

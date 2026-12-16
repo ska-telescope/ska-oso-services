@@ -21,7 +21,7 @@ def test_get_report_for_user(authrequests, test_panel_id):
     reviews = TestDataFactory.reviews(
         prsl_id=proposal1.prsl_id,
         reviewer_id=REVIEWERS["sci_reviewers"][0]["id"],
-        review_id="rvw-tcomp01test",
+        review_id="rvw-tc0mp01test",
         panel_id=test_panel_id,
     )
 

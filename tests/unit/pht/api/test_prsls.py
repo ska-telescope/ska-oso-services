@@ -358,7 +358,7 @@ class TestProposalAPI:
     ):
         saved = TestDataFactory.proposal()
         mock_memberships.return_value = SimpleNamespace(
-            proposals={saved.prsl_id: object(), "prp-tmissing": object()}, panels={}
+            proposals={saved.prsl_id: object(), "prp-tm1ss1ng": object()}, panels={}
         )
 
         def get(prsl_id):
@@ -656,9 +656,9 @@ class TestPutProposalAPI:
 class TestProposalBatch:
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_get_proposals_batch_all_found(self, mock_oda, client):
-        proposal1 = TestDataFactory.proposal(prsl_id="prp-tska-00001")
-        proposal2 = TestDataFactory.proposal(prsl_id="prp-tska-00002")
-        prsl_map = {"prp-tska-00001": proposal1, "prp-tska-00002": proposal2}
+        proposal1 = TestDataFactory.proposal(prsl_id="prp-tska00001")
+        proposal2 = TestDataFactory.proposal(prsl_id="prp-tska00002")
+        prsl_map = {"prp-tska00001": proposal1, "prp-tska00002": proposal2}
 
         uow_mock = mock.MagicMock()
         uow_mock.prsls.get.side_effect = prsl_map.get
@@ -666,19 +666,19 @@ class TestProposalBatch:
 
         response = client.post(
             f"{PROPOSAL_API_URL}/batch",
-            json={"prsl_ids": ["prp-tska-00001", "prp-tska-00002"]},
+            json={"prsl_ids": ["prp-tska00001", "prp-tska00002"]},
         )
 
         assert response.status_code == 200
         data = response.json()
         assert isinstance(data, list)
         assert len(data) == 2
-        assert {obj["prsl_id"] for obj in data} == {"prp-tska-00001", "prp-tska-00002"}
+        assert {obj["prsl_id"] for obj in data} == {"prp-tska00001", "prp-tska00002"}
 
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_get_proposals_batch_partial_found(self, mock_oda, client):
-        proposal1 = TestDataFactory.proposal(prsl_id="prp-tska-00001")
-        prsl_map = {"prp-tska-00001": proposal1}
+        proposal1 = TestDataFactory.proposal(prsl_id="prp-tska00001")
+        prsl_map = {"prp-tska00001": proposal1}
 
         uow_mock = mock.MagicMock()
         uow_mock.prsls.get.side_effect = prsl_map.get
@@ -686,12 +686,12 @@ class TestProposalBatch:
 
         response = client.post(
             f"{PROPOSAL_API_URL}/batch",
-            json={"prsl_ids": ["prp-tska-00001", "prp-tska-00004"]},
+            json={"prsl_ids": ["prp-tska00001", "prp-tska00004"]},
         )
         assert response.status_code == 200
         data = response.json()
         assert len(data) == 1
-        assert data[0]["prsl_id"] == "prp-tska-00001"
+        assert data[0]["prsl_id"] == "prp-tska00001"
 
     @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
     def test_get_proposals_batch_none_found(self, mock_oda, client):
@@ -769,7 +769,7 @@ class TestGetProposalsByStatus:
         mock_uow.return_value.__enter__.return_value = uow
         uow.prsls.query.side_effect = [[p_2], []]
 
-        panels = {"pnl-tmissing": object(), "pnl-1": object()}
+        panels = {"pnl-tm1ss1ng": object(), "pnl-1": object()}
         security = self._security(user_id="member", is_admin=False, panels=panels)
         result = get_proposals_by_status(security=security)
 
@@ -805,18 +805,18 @@ class TestGetReviewerPrslIds:
     def test_dedupes_and_returns_only_valid_ids_with_factory(self, mock_panel_ids):
         uow = mock.MagicMock()
         rows = [
-            TestDataFactory.reviews(review_id="r1", reviewer_id="kjf", prsl_id="p1"),
-            TestDataFactory.reviews(review_id="r2", reviewer_id="kjf", prsl_id="p1"),
-            TestDataFactory.reviews(review_id="r3", reviewer_id="kjf", prsl_id="p2"),
+            TestDataFactory.reviews(review_id="rvw-1", reviewer_id="kjf", prsl_id="prp-1"),
+            TestDataFactory.reviews(review_id="rvw-2", reviewer_id="kjf", prsl_id="prp-1"),
+            TestDataFactory.reviews(review_id="rvw-3", reviewer_id="kjf", prsl_id="prp-2"),
             SimpleNamespace(reviewer_id="kjf"),
         ]
         uow.rvws.query.return_value = rows
 
-        mock_panel_ids.return_value = {"p1", "p2"}
+        mock_panel_ids.return_value = {"prp-1", "prp-2"}
 
         ids = ps.get_reviewer_prsl_ids(uow, "kjf")
 
-        assert ids == {"p1", "p2"}
+        assert ids == {"prp-1", "prp-2"}
 
         uow.rvws.query.assert_called_once()
         mock_panel_ids.assert_called_once_with(uow, ps.SV_NAME)
@@ -826,15 +826,15 @@ class TestGetReviewerPrslIds:
         uow = mock.MagicMock()
         rows = [
             {"prsl_id": "p-dict"},
-            TestDataFactory.reviews(review_id="r5", reviewer_id="kjf", prsl_id="p-obj"),
+            TestDataFactory.reviews(review_id="rvw-5", reviewer_id="kjf", prsl_id="prp-x0bj"),
         ]
         uow.rvws.query.return_value = rows
 
-        mock_panel_ids.return_value = {"p-obj"}
+        mock_panel_ids.return_value = {"prp-x0bj"}
 
         ids = ps.get_reviewer_prsl_ids(uow, "kjf")
 
-        assert ids == {"p-obj"}
+        assert ids == {"prp-x0bj"}
 
         uow.rvws.query.assert_called_once()
         mock_panel_ids.assert_called_once_with(uow, ps.SV_NAME)
@@ -853,23 +853,23 @@ class TestGetPanelPrslIds:
         panel_name = "Science Verification"
 
         uow.panels.query.return_value = [
-            TestDataFactory.panel_basic(panel_id="panel-1", name=panel_name)
+            TestDataFactory.panel_basic(panel_id="pnl-1", name=panel_name)
         ]
 
         uow.panels.get.return_value = TestDataFactory.panel_with_assignment(
-            panel_id="panel-1",
+            panel_id="pnl-1",
             name=panel_name,
             proposals=[
-                TestDataFactory.proposal_assignment(prsl_id="p1"),
-                TestDataFactory.proposal_assignment(prsl_id="p2"),
-                TestDataFactory.proposal_assignment(prsl_id="p2"),
+                TestDataFactory.proposal_assignment(prsl_id="prp-1"),
+                TestDataFactory.proposal_assignment(prsl_id="prp-2"),
+                TestDataFactory.proposal_assignment(prsl_id="prp-2"),
             ],
         )
         got = get_panel_prsl_ids(uow, panel_name)
-        assert got == {"p1", "p2"}
+        assert got == {"prp-1", "prp-2"}
 
         uow.panels.query.assert_called_once()
-        uow.panels.get.assert_called_once_with("panel-1")
+        uow.panels.get.assert_called_once_with("pnl-1")
 
     def test_no_panel_refs_returns_empty(self):
         uow = mock.MagicMock()
@@ -882,7 +882,7 @@ class TestGetPanelPrslIds:
     def test_panel_not_found_returns_empty(self):
         uow = mock.MagicMock()
         uow.panels.query.return_value = [
-            TestDataFactory.panel_basic(panel_id="missing", name="Anything")
+            TestDataFactory.panel_basic(panel_id="pnl-m1ss1ng", name="Anything")
         ]
         uow.panels.get.return_value = None
 
@@ -893,11 +893,11 @@ class TestGetPanelPrslIds:
         uow = mock.MagicMock()
 
         uow.panels.query.return_value = [
-            TestDataFactory.panel_basic(panel_id="panel-1", name="SCience Verification")
+            TestDataFactory.panel_basic(panel_id="pnl-1", name="SCience Verification")
         ]
 
         uow.panels.get.return_value = TestDataFactory.panel_with_assignment(
-            panel_id="panel-1", name="SCience Verification", proposals=None
+            panel_id="pnl-1", name="SCience Verification", proposals=None
         )
 
         got = get_panel_prsl_ids(uow, "Any")
@@ -906,11 +906,11 @@ class TestGetPanelPrslIds:
     def test_ignores_invalid_entries(self):
         uow = mock.MagicMock()
         uow.panels.query.return_value = [
-            TestDataFactory.panel_basic(panel_id="panel-1", name="SCience Verification")
+            TestDataFactory.panel_basic(panel_id="pnl-1", name="SCience Verification")
         ]
 
         uow.panels.get.return_value = SimpleNamespace(
-            panel_id="panel-1",
+            panel_id="pnl-1",
             proposals=[
                 SimpleNamespace(),
                 SimpleNamespace(prsl_id=None),

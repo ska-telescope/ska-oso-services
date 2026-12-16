@@ -72,7 +72,7 @@ class Testpanel_decisionAPI:
         """
         Ensure ODANotFound during get() raises NotFoundError (404).
         """
-        decision_id = "prp-tmissing-9999"
+        decision_id = "prp-tm1ss1ng9999"
 
         uow_mock = mock.MagicMock()
         uow_mock.pnlds.get.side_effect = ODANotFound(identifier=decision_id)
@@ -295,7 +295,7 @@ class Testpanel_decisionAPI:
         assert "not found" in response.json()["detail"].lower()
 
     @pytest.mark.parametrize(
-        "field, value", [("panel_id", "pnl-tother"), ("prsl_id", "prp-tother")]
+        "field, value", [("panel_id", "pnl-t0ther"), ("prsl_id", "prp-t0ther")]
     )
     @mock.patch(f"{MODULE}.oda.uow", autospec=True)
     def test_update_cannot_move_a_decision(self, mock_uow, client, field, value):

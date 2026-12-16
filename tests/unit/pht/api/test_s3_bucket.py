@@ -180,7 +180,7 @@ class TestSignedUrlDownload:
 
     @pytest.mark.parametrize(
         "panel_proposals, expected_status",
-        [([PRSL_ID], status.HTTP_200_OK), (["prp-other"], status.HTTP_403_FORBIDDEN)],
+        [([PRSL_ID], status.HTTP_200_OK), (["prp-x0ther"], status.HTTP_403_FORBIDDEN)],
     )
     @mock.patch("ska_oso_services.pht.api.prsls.oda.uow")
     @mock.patch("ska_oso_services.pht.api.prsls.get_aws_client", autospec=True)

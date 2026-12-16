@@ -5,7 +5,7 @@ import requests
 from ska_aaa_authhelpers import Role
 from ska_aaa_authhelpers.test_helpers import TEST_USER, mint_test_token
 
-from ..unit.util import VALID_PROJECT_WITHOUT_ID_JSON
+from ..unit.util import TestDataFactory
 from . import ODT_URL, OSO_SERVICES_URL
 from .conftest import AUDIENCE
 
@@ -28,7 +28,7 @@ def test_user_extracted_from_auth():
     token = mint_test_token(audience=AUDIENCE, scopes={"odt:readwrite"}, roles={Role.SW_ENGINEER})
     response = requests.post(
         f"{ODT_URL}/prjs",
-        data=VALID_PROJECT_WITHOUT_ID_JSON,
+        data=TestDataFactory.project(prj_id=None).model_dump_json(),
         headers={
             "Authorization": f"Bearer {token}",
             "Content-type": "application/json",

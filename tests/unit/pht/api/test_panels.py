@@ -88,9 +88,9 @@ class TestPanelsUpdateAPI:
 
         assigned_on = datetime(2025, 1, 1, 0, 0, tzinfo=UTC)
 
-        tech = TestDataFactory.reviewer_assignment(reviewer_id="rvw-001", assigned_on=assigned_on)
+        tech = TestDataFactory.reviewer_assignment(reviewer_id="rvw-x001", assigned_on=assigned_on)
         prop_assign = TestDataFactory.proposal_assignment(
-            prsl_id="prp-001", assigned_on=assigned_on
+            prsl_id="prp-x001", assigned_on=assigned_on
         )
 
         panel_body = TestDataFactory.panel_with_assignment(
@@ -133,8 +133,8 @@ class TestPanelsUpdateAPI:
         # One technical review created
         uow.rvws.add.assert_called_once()
         created_review = uow.rvws.add.call_args[0][0]
-        assert getattr(created_review, "prsl_id", None) == "prp-001"
-        assert getattr(created_review, "reviewer_id", None) == "rvw-001"
+        assert getattr(created_review, "prsl_id", None) == "prp-x001"
+        assert getattr(created_review, "reviewer_id", None) == "rvw-x001"
 
         uow.panels.add.assert_called_once()
         uow.commit.assert_called_once()
@@ -152,7 +152,7 @@ class TestPanelsUpdateAPI:
         mock_mint_skuid.return_value = "pnld-123"
 
         existing_tech_review = TestDataFactory.reviews(
-            review_id="rvw-existing",
+            review_id="rvw-ex1st1ng",
             reviewer_id="rev-001",
         )
 
@@ -210,17 +210,17 @@ class TestPanelsUpdateAPI:
         mock_uow().__enter__.return_value = uow
 
         existing_decision = TestDataFactory.panel_decision(
-            panel_id="pnl-texist",
-            decision_id="pnld-001",
+            panel_id="pnl-tex1st",
+            decision_id="pnld-x001",
         )
 
         panel_body = TestDataFactory.panel_with_assignment(
-            panel_id="pnl-texist",
+            panel_id="pnl-tex1st",
             name="Cosmology",
         )
 
         persisted_panel = TestDataFactory.panel_with_assignment(
-            panel_id="pnl-texist",
+            panel_id="pnl-tex1st",
             name="Cosmology",
         )
         uow.panels.get.return_value = persisted_panel
@@ -258,7 +258,7 @@ class TestPanelsUpdateAPI:
         uow = mock.MagicMock()
         mock_uow().__enter__.return_value = uow
 
-        mock_mint_skuid.return_value = "pnld-0001"
+        mock_mint_skuid.return_value = "pnld-x0001"
 
         assigned_on = datetime(2025, 1, 1, tzinfo=UTC)
         sci = TestDataFactory.reviewer_assignment(
@@ -303,7 +303,7 @@ class TestPanelsUpdateAPI:
         uow.pnlds.add.assert_called_once()
 
         created = uow.pnlds.add.call_args[0][0]
-        assert created.decision_id == "pnld-0001"
+        assert created.decision_id == "pnld-x0001"
         assert created.prsl_id == "prp-t001test"
         assert mock_mint_skuid.call_count == 2
 
@@ -385,7 +385,7 @@ class TestPanelsUpdateAPI:
         mock_mint_skuid.return_value = "pnld-123"
 
         existing_sci_review = TestDataFactory.reviews(
-            review_id="rvw-existing-sci",
+            review_id="rvw-ex1st1ngsc1",
             reviewer_id="rev-sci-001",
         )
 
@@ -443,7 +443,7 @@ class TestPanelsUpdateAPI:
         uow_mock = mock.MagicMock()
         mock_uow.return_value.__enter__.return_value = uow_mock
 
-        body_panel_id = "pnl-tbody"
+        body_panel_id = "pnl-tb0dy"
         path_panel_id = "pnl-tpath"
         panel_obj = TestDataFactory.panel(
             panel_id=body_panel_id,
@@ -538,7 +538,7 @@ class TestPanelsAPI:
 
     @mock.patch(f"{MODULE}.oda.uow")
     def test_panels_post_duplicate_name(self, mock_uow, client):
-        panel = TestDataFactory.panel_basic(name="dup name", panel_id="pnl-tdupname")
+        panel = TestDataFactory.panel_basic(name="dup name", panel_id="pnl-tdvpname")
 
         uow_mock = mock.MagicMock()
         uow_mock.panels.add.side_effect = UniqueConstraintViolation("You name is duplicated")
@@ -607,13 +607,13 @@ class TestPanelsGenerateAPI:
         uow.panels.query.return_value = []
 
         categories_found = [
-            [TestDataFactory.panel_basic(panel_id=f"panel-{i}", name=name)]
+            [TestDataFactory.panel_basic(panel_id=f"pnl-{i}", name=name)]
             for i, name in enumerate(panels_api.PANEL_NAME_POOL, start=1)
         ]
         uow.panels.query.side_effect = [sv_not_found, *categories_found]
         # Panels.add will be called only for SV in this scenario
         uow.panels.add.return_value = TestDataFactory.panel_basic(
-            panel_id="panel-888", name=panels_api.SV_NAME
+            panel_id="pnl-888", name=panels_api.SV_NAME
         )
 
         resp = client.post(f"{PANELS_API_URL}/generate")
@@ -649,7 +649,7 @@ class TestPanelsGenerateAPI:
 
         # Panels.add will be called for SV + each category.
         uow.panels.add.side_effect = [
-            TestDataFactory.panel_basic(panel_id=f"panel-{i}", name=name)
+            TestDataFactory.panel_basic(panel_id=f"pnl-{i}", name=name)
             for i, name in enumerate([panels_api.SV_NAME, *panels_api.PANEL_NAME_POOL], start=1)
         ]
 
@@ -688,8 +688,8 @@ class TestPanelsGenerateAPI:
         # SV exists -> do NOT create.
         # Then per-category: Cosmology exists, Stars missing, Transients missing.
         uow.panels.query.side_effect = [
-            [TestDataFactory.panel_basic(panel_id="sv-1")],  # SV exists
-            [TestDataFactory.panel_basic(panel_id="panel-cosmology")],  # Cosmology exists
+            [TestDataFactory.panel_basic(panel_id="pnl-sv1")],  # SV exists
+            [TestDataFactory.panel_basic(panel_id="pnl-c0sm010gy")],  # Cosmology exists
             [],  # Stars missing
             [],  # Transients missing
         ]
@@ -720,7 +720,7 @@ class TestPanelsGenerateAPI:
         mock_uow.return_value.__enter__.return_value = uow
         monkeypatch.setattr(panels_api, "PANEL_NAME_POOL", ["Stars", "Transients"], raising=True)
         # SV exists, both categories missing
-        uow.panels.query.side_effect = [[TestDataFactory.panel_basic(panel_id="sv-1")], [], []]
+        uow.panels.query.side_effect = [[TestDataFactory.panel_basic(panel_id="pnl-sv1")], [], []]
         create_panel_groups.side_effect = [None, UserPortalUnavailableError("portal down")]
 
         resp = client.post(f"{PANELS_API_URL}/generate")
@@ -748,7 +748,7 @@ class TestPanelsGenerateAPI:
 
         uow.panels.query.side_effect = [
             [TestDataFactory.panel_basic(panel_id="pnl-tsv")],  # SV exists
-            [TestDataFactory.panel_basic(panel_id="pnl-tcosmology")],  # Cosmology exists
+            [TestDataFactory.panel_basic(panel_id="pnl-tc0sm010gy")],  # Cosmology exists
             [TestDataFactory.panel_basic(panel_id="pnl-tstars")],  # Stars exist
         ]
 
@@ -771,8 +771,8 @@ class TestPanelsGenerateAPI:
 
         # SV missing, then each category lookup (all exist, so no category created)
         uow.panels.query.side_effect = [[]] + [  # SV does not exist
-            [TestDataFactory.panel_basic(panel_id=f"panel-{name}", name=name)]
-            for name in panels_api.PANEL_NAME_POOL
+            [TestDataFactory.panel_basic(panel_id=f"pnl-t{i}", name=name)]
+            for i, name in enumerate(panels_api.PANEL_NAME_POOL)
         ]
 
         # Mock return for SV creation
@@ -965,7 +965,7 @@ class TestPanelsAssignmentsAPI:
             TestDataFactory.proposal(prsl_id="s1"),
         ]
         uow.panels.query.side_effect = [
-            [TestDataFactory.panel_basic(panel_id="pnl-tcosmo")],  # Cosmology exists
+            [TestDataFactory.panel_basic(panel_id="pnl-tc0sm0")],  # Cosmology exists
             [],  # Stars missing
         ]
 
@@ -975,7 +975,7 @@ class TestPanelsAssignmentsAPI:
         }
 
         cosmo_panel = TestDataFactory.panel_with_assignment(
-            panel_id="pnl-tcosmo",
+            panel_id="pnl-tc0sm0",
             name="Cosmology",
             proposals=[],
             sci_reviewers=[TestDataFactory.reviewer_assignment(reviewer_id="keep-sci")],
@@ -987,7 +987,7 @@ class TestPanelsAssignmentsAPI:
 
         mock_build_resp.return_value = [
             {
-                "panel_id": "pnl-tcosmo",
+                "panel_id": "pnl-tc0sm0",
                 "name": "Cosmology",
                 "proposals_added": 1,
                 "total_proposals_after": 1,
@@ -1092,7 +1092,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted: only p1
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-xyz",
+            panel_id="pnl-xyz",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1104,7 +1104,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming adds p2
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-xyz",
+            panel_id="pnl-xyz",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1155,7 +1155,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted: {p1, p2}
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-abc",
+            panel_id="pnl-abc",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1170,7 +1170,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming removes p2 -> {p1}
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-abc",
+            panel_id="pnl-abc",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1219,7 +1219,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted current panel: empty
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-a",
+            panel_id="pnl-a",
             name="Cosmology",
             proposals=[],
         )
@@ -1227,7 +1227,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming tries to add pX
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-a",
+            panel_id="pnl-a",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1238,7 +1238,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Another panel already has pX
         other = TestDataFactory.panel_with_assignment(
-            panel_id="panel-b",
+            panel_id="pnl-b",
             name="Stars",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1277,7 +1277,7 @@ class TestPanelsUpdateStatusTransitions:
 
         # Persisted had p1
         persisted = TestDataFactory.panel_with_assignment(
-            panel_id="panel-c",
+            panel_id="pnl-c",
             name="Cosmology",
             proposals=[
                 TestDataFactory.proposal_assignment(
@@ -1289,14 +1289,14 @@ class TestPanelsUpdateStatusTransitions:
 
         # Incoming removes p1 -> {}
         incoming = TestDataFactory.panel_with_assignment(
-            panel_id="panel-c",
+            panel_id="pnl-c",
             name="Cosmology",
             proposals=[],
         )
 
         # Another panel still has p1
         other = TestDataFactory.panel_with_assignment(
-            panel_id="panel-d",
+            panel_id="pnl-d",
             name="Stars",
             proposals=[
                 TestDataFactory.proposal_assignment(

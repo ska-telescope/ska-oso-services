@@ -197,7 +197,7 @@ def test_allowed_to_view_other_members(facts, expectation):
         rules.allowed_to_view_other_members("prp-1")
 
 
-PRSL_ID = "prp-test123456789"
+PRSL_ID = "prp-test12345678"
 _AUDIENCE = "test:pht"
 
 
@@ -266,6 +266,6 @@ class TestProposalRulesWithGroups:
     def test_group_for_one_proposal_does_not_grant_access_to_another(self):
         rules = _rules_from_group(get_group_name(PRSL_ID, admin=True))
         with pytest.raises(AuthFailError):
-            rules.allowed_to_view("prp-other1")
+            rules.allowed_to_view("prp-x0ther1")
         with pytest.raises(AuthFailError):
-            rules.allowed_to_view_other_members("prp-other1")
+            rules.allowed_to_view_other_members("prp-x0ther1")

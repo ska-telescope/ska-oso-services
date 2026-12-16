@@ -46,13 +46,12 @@ def create_review(
         with oda.uow() as uow:
             # add() would overwrite a stored review with this ID
             # TODO: This becomes unecessary once the ODA supports explicit create() API
-            if reviews.review_id is not None:
-                try:
-                    uow.rvws.get(reviews.review_id)
-                except ODANotFound:
-                    pass  # New ID, safe to continue
-                else:
-                    raise DuplicateError(detail=f"{reviews.review_id!r} already exists")
+            try:
+                uow.rvws.get(reviews.review_id)
+            except ODANotFound:
+                pass  # New ID, safe to continue
+            else:
+                raise DuplicateError(detail=f"{reviews.review_id!r} already exists")
 
             stmt = select(TABLES.reviews).where(
                 TABLES.reviews.c.prsl_fk == reviews.prsl_id,
