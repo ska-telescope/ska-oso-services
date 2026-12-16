@@ -79,7 +79,7 @@ The ODA connection is configured these environment variables and corresponding H
      -
    * - LOW_ITF_TMDATA
      - The TMData source for the SKA Low ITF array station data. 
-     - Optional - if not set, or the source cannot be reached, the ODT configuration has no SKA Low ITF telescopes
+     - Optional - if not set, or the source cannot be reached, the SKA Low ITF telescopes in the ODT configuration are ``null``
      - ``global.oso.low_itf_tmdata``
      - Optional - default: ``gitlab://gitlab.com/ska-telescope/aiv/ska-low-itf?main#tmdata``
    * - LOW_LAYOUT_TMDATA

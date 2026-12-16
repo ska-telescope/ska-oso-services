@@ -80,12 +80,12 @@ def test_osd_repository_reads_the_osd_tmdata_sources():
 
 def test_configuration_from_osd_returns_constraints():
     value = configuration_from_osd()
-    assert type(value.telescopes["ska_low"].constraints) is Constraints
-    assert type(value.telescopes["ska_mid"].constraints) is Constraints
+    assert type(value.ska_low.constraints) is Constraints
+    assert type(value.ska_mid.constraints) is Constraints
 
 
 def test_configuration_from_osd_returns_low_cbf_metrics():
-    metrics = configuration_from_osd().telescopes["ska_low"].quality_attribute_metrics
+    metrics = configuration_from_osd().ska_low.quality_attribute_metrics
     assert type(metrics) is LowQualityAttributeMetrics
 
     assert type(metrics.cbf) is LowCBFMetrics
@@ -96,13 +96,13 @@ def test_configuration_from_osd_returns_low_cbf_metrics():
 
 def test_configuration_from_osd_returns_mid_spfrx_defaults():
     value = configuration_from_osd()
-    assert type(value.telescopes["ska_mid"].spfrx_defaults) is SPFRxParameters
+    assert type(value.ska_mid.spfrx_defaults) is SPFRxParameters
 
 
 @pytest.mark.parametrize("telescope", [Telescope.SKA_MID, Telescope.SKA_LOW])
 def test_configuration_from_osd_lists_the_odt_subarrays_by_name(telescope):
     value = configuration_from_osd()
-    subarrays = value.telescopes[telescope].subarrays
+    subarrays = getattr(value, telescope).subarrays
 
     # Each subarray is named after its policy, or else its array assembly
     expected_names = [policy or array_assembly for array_assembly, policy in SUBARRAYS[telescope]]
@@ -172,12 +172,13 @@ def test_an_invalid_default_causes_a_value_error():
 def test_configuration_from_osd_has_mid_and_low_telescopes_by_type():
     value = configuration_from_osd()
 
-    assert list(value.telescopes) == ["ska_mid", "ska_mid_itf", "ska_low"]
-    assert type(value.telescopes["ska_mid"]) is MidTelescopeConfiguration
-    assert type(value.telescopes["ska_mid_itf"]) is MidTelescopeConfiguration
-    assert type(value.telescopes["ska_low"]) is LowTelescopeConfiguration
-    assert value.telescopes["ska_mid"].telescope_type == TelescopeType.SKA_MID
-    assert value.telescopes["ska_low"].telescope_type == TelescopeType.SKA_LOW
+    assert value.ska_low_itf_ci is None
+    assert value.ska_low_itf_em is None
+    assert type(value.ska_mid) is MidTelescopeConfiguration
+    assert type(value.ska_mid_itf) is MidTelescopeConfiguration
+    assert type(value.ska_low) is LowTelescopeConfiguration
+    assert value.ska_mid.telescope_type == TelescopeType.SKA_MID
+    assert value.ska_low.telescope_type == TelescopeType.SKA_LOW
 
 
 def test_configuration_is_read_back_as_the_telescope_type_of_each_telescope():
@@ -186,16 +187,16 @@ def test_configuration_is_read_back_as_the_telescope_type_of_each_telescope():
 
     value = Configuration.model_validate(dumped)
 
-    assert type(value.telescopes["ska_mid"]) is MidTelescopeConfiguration
-    assert type(value.telescopes["ska_low"]) is LowTelescopeConfiguration
+    assert type(value.ska_mid) is MidTelescopeConfiguration
+    assert type(value.ska_low) is LowTelescopeConfiguration
 
 
 def test_configuration_from_osd_labels_receptors_by_id():
     """The SKA Low station labels are added per request - see odt.api.configuration"""
     value = configuration_from_osd()
 
-    mid_receptor = value.telescopes["ska_mid"].subarrays[0].receptors[0]
-    low_receptor = value.telescopes["ska_low"].subarrays[0].receptors[0]
+    mid_receptor = value.ska_mid.subarrays[0].receptors[0]
+    low_receptor = value.ska_low.subarrays[0].receptors[0]
     assert mid_receptor == Receptor(id="SKA001", label="SKA001")
     assert low_receptor == Receptor(id=345, label="345")
 
@@ -220,7 +221,7 @@ def test_low_itf_telescope_uses_the_shared_low_itf_subarray_until_the_osd_has_th
     )
     assert configuration.name == "SKA-Low-ITF-CI"
     assert configuration.telescope_type == TelescopeType.SKA_LOW
-    ska_low = configuration_from_osd().telescopes["ska_low"]
+    ska_low = configuration_from_osd().ska_low
     assert configuration.frequency_band == ska_low.frequency_band
 
 

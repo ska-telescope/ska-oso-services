@@ -4,9 +4,9 @@ configuration needed for the application.
 """
 
 from functools import cache
-from typing import Annotated, Literal
+from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from ska_oso_pdm import TelescopeType
 from ska_oso_pdm._shared.spfrx import (
     NoiseDiodeMode,
@@ -96,23 +96,29 @@ class LowTelescopeConfiguration(AppModel):
     subarrays: list[LowSubarray]
 
 
-# The telescope_type says which of the two a telescope's configuration is, and
-# is the PDM TelescopeType to use for it, e.g. ska_low for an SKA Low ITF.
-TelescopeConfiguration = Annotated[
-    MidTelescopeConfiguration | LowTelescopeConfiguration,
-    Field(discriminator="telescope_type"),
-]
-
-
 class Configuration(AppModel):
     """
-    The ODT configuration of each telescope, keyed by its id: ska_mid, ska_low
-    and an id for each ITF, e.g. ska_low_itf_ci.
+    The ODT configuration of each telescope. The telescope_type of each says
+    which of the two configurations it has, and is the PDM TelescopeType to use
+    for it, e.g. ska_low for an SKA Low ITF.
+
+    The SKA Low ITF telescopes are read from their TMData, so are None if it
+    cannot be retrieved, or has no environment for the telescope.
     """
 
-    telescopes: dict[str, TelescopeConfiguration]
+    ska_mid: MidTelescopeConfiguration
+    ska_mid_itf: MidTelescopeConfiguration
+    ska_low: LowTelescopeConfiguration
+    ska_low_itf_ci: LowTelescopeConfiguration | None = None
+    ska_low_itf_em: LowTelescopeConfiguration | None = None
     # Problems found in the configuration data that do not prevent it being returned
     issues: list[ValidationIssue] = []
+
+
+# The ids of the SKA Low ITF telescopes that the Configuration has a field for
+LOW_ITF_TELESCOPE_IDS = [
+    name for name in Configuration.model_fields if name.startswith("ska_low_itf_")
+]
 
 
 @cache
@@ -215,19 +221,17 @@ def configuration_from_osd() -> Configuration:
     """
     mid_itf_id = itf_telescope_id(MID_ITF_NAME)
     return Configuration(
-        telescopes={
-            TelescopeType.SKA_MID: _mid_telescope_configuration(
-                Telescope.SKA_MID,
-                TELESCOPE_NAMES[TelescopeType.SKA_MID],
-                _odt_subarrays(Telescope.SKA_MID),
-            ),
-            mid_itf_id: itf_configuration_from_osd(Telescope.SKA_MID, mid_itf_id, MID_ITF_NAME),
-            TelescopeType.SKA_LOW: _low_telescope_configuration(
-                Telescope.SKA_LOW,
-                TELESCOPE_NAMES[TelescopeType.SKA_LOW],
-                _odt_subarrays(Telescope.SKA_LOW),
-            ),
-        }
+        ska_mid=_mid_telescope_configuration(
+            Telescope.SKA_MID,
+            TELESCOPE_NAMES[TelescopeType.SKA_MID],
+            _odt_subarrays(Telescope.SKA_MID),
+        ),
+        ska_mid_itf=itf_configuration_from_osd(Telescope.SKA_MID, mid_itf_id, MID_ITF_NAME),
+        ska_low=_low_telescope_configuration(
+            Telescope.SKA_LOW,
+            TELESCOPE_NAMES[TelescopeType.SKA_LOW],
+            _odt_subarrays(Telescope.SKA_LOW),
+        ),
     )
 
 

@@ -2,7 +2,6 @@ import logging
 
 from fastapi import APIRouter
 from ska_aaa_authhelpers import Role
-from ska_oso_pdm import TelescopeType
 from ska_ost_osd.osd.common.constant import Telescope
 from ska_ost_osd.osd.views.odt import LowSubarray as OSDLowSubarray
 
@@ -10,6 +9,7 @@ from ska_oso_services.common.auth import Permissions, Scope
 from ska_oso_services.common.itfmapper import SubarrayDetail, get_itf_subarrays
 from ska_oso_services.common.layoutmapper import get_low_station_labels
 from ska_oso_services.common.osdmapper import (
+    LOW_ITF_TELESCOPE_IDS,
     Configuration,
     LowTelescopeConfiguration,
     Receptor,
@@ -37,21 +37,42 @@ def configuration_get() -> Configuration:
     configuration = configuration_from_osd()
     # The SKA Low station labels and ITF subarray details are added on each
     # request, so that a failure to retrieve them is retried on a later request.
-    itf_subarrays = get_itf_subarrays()
-    issues = _stations_not_in_receptors(itf_subarrays)
+    itf_subarrays, issues = _itf_subarrays_with_telescopes(get_itf_subarrays())
+    issues += _stations_not_in_receptors(itf_subarrays)
 
     return configuration.model_copy(
         update={
-            "telescopes": configuration.telescopes
-            | {
-                TelescopeType.SKA_LOW: _with_low_station_labels(
-                    configuration.telescopes["ska_low"]
-                )
-            }
-            | {itf_telescope_id(detail.name): _itf_telescope(detail) for detail in itf_subarrays},
+            "ska_low": _with_low_station_labels(configuration.ska_low),
+            **{itf_telescope_id(detail.name): _itf_telescope(detail) for detail in itf_subarrays},
             "issues": configuration.issues + issues,
         }
     )
+
+
+def _itf_subarrays_with_telescopes(
+    itf_subarrays: list[SubarrayDetail],
+) -> tuple[list[SubarrayDetail], list[ValidationIssue]]:
+    """
+    Separates the ITF subarrays that the Configuration has a telescope for from
+    those it does not, which are reported as issues rather than returned.
+    """
+    known = [
+        detail
+        for detail in itf_subarrays
+        if itf_telescope_id(detail.name) in LOW_ITF_TELESCOPE_IDS
+    ]
+    issues = [
+        ValidationIssue(
+            message=f"The '{detail.name}' telescope in the SKA Low ITF TMData is not one of the "
+            f"ODT configuration telescopes {LOW_ITF_TELESCOPE_IDS}, so it has been omitted.",
+            level=ValidationIssueType.WARNING,
+        )
+        for detail in itf_subarrays
+        if detail not in known
+    ]
+    for issue in issues:
+        LOGGER.warning(issue.message)
+    return known, issues
 
 
 def _with_low_station_labels(ska_low: LowTelescopeConfiguration) -> LowTelescopeConfiguration:
@@ -132,7 +153,7 @@ def _stations_not_in_receptors(itf_subarrays: list[SubarrayDetail]) -> list[Vali
                         subarray,
                         detail,
                         unknown_ids,
-                        f"$.telescopes.{telescope_id}.subarrays[{index}].receptors",
+                        f"$.{telescope_id}.subarrays[{index}].receptors",
                     )
                 )
     return issues
