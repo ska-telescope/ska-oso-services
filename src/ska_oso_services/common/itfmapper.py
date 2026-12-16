@@ -8,7 +8,7 @@ missing or unreachable source results in an empty list rather than an error.
 """
 
 import logging
-import time
+from functools import cache
 
 from ska_telmodel_client import TMData
 
@@ -22,10 +22,6 @@ LOGGER = logging.getLogger(__name__)
 ARRAY_FILE = "array.yaml"
 STATIONS_FILE = "stations.yaml"
 
-# How long to wait after a failed lookup before trying the TMData source again,
-# so that an unreachable source does not slow down every request.
-RETRY_INTERVAL_SECONDS = 300
-
 
 class Station(AppModel):
     id: int
@@ -37,29 +33,18 @@ class SubarrayDetail(AppModel):
     allowed_stations: list[Station]
 
 
-class _ItfSubarrayCache:
+@cache
+def low_itf_tmdata() -> TMData | None:
     """
-    Holds the loaded subarrays. A complete load is kept until a refresh is
-    requested. After a failed or incomplete load the usable subarrays are kept,
-    and the source is tried again on a later call. The source is fetched at most
-    once per retry interval.
+    The TMData of the SKA Low ITFs, read from the source in LOW_ITF_TMDATA, once per process.
+    A change to LOW_ITF_TMDATA, or to the data it refers to, needs a restart.
+    A failure to read it is not cached, so it is tried again on the next call.
     """
-
-    def __init__(self):
-        self.subarrays: list[SubarrayDetail] | None = None
-        self.complete: bool = False
-        self.retry_after: float = 0.0
-
-    def clear(self):
-        self.subarrays = None
-        self.complete = False
-        self.retry_after = 0.0
+    tmdata_path = get_settings().low_itf_tmdata
+    return TMData([tmdata_path], update=True) if tmdata_path else None
 
 
-_CACHE = _ItfSubarrayCache()
-
-
-def get_itf_subarrays(refresh: bool = False) -> list[SubarrayDetail]:
+def get_itf_subarrays() -> list[SubarrayDetail]:
     """
     Fetches the SKA Low ITF subarrays and their allowed stations from the TMData.
 
@@ -67,46 +52,23 @@ def get_itf_subarrays(refresh: bool = False) -> list[SubarrayDetail]:
     stations.yaml is treated as an ITF environment, so new environments are
     picked up without a code change.
 
-    :param refresh: Fetch the data again even if a complete load is cached. This
-        is still limited to one fetch per retry interval, so the cached subarrays
-        are returned if the source was fetched recently.
     :return: A subarray for each ITF environment that could be parsed, or an
-        empty list if the LOW_ITF_TMDATA source is not set or the data has not
-        been retrieved.
+        empty list if the LOW_ITF_TMDATA source is not set or the data could not
+        be retrieved.
     """
-    if _CACHE.complete and not refresh:
-        return _CACHE.subarrays
-
-    tmdata_path = get_settings().low_itf_tmdata
-    if not tmdata_path:
-        return []
-    if time.monotonic() < _CACHE.retry_after:
-        return _CACHE.subarrays or []
-
-    _CACHE.retry_after = time.monotonic() + RETRY_INTERVAL_SECONDS
     try:
-        tmdata = TMData([tmdata_path], update=True)
-        subarrays, complete = _get_itf_subarrays(tmdata)
+        tmdata = low_itf_tmdata()
+        if tmdata is None:
+            return []
+        keys = set(tmdata)
     except Exception:  # the TMData backends raise a wide range of errors
         LOGGER.warning(
-            "Unable to retrieve SKA Low ITF subarrays from TMData source %s. "
-            "Any previously retrieved subarrays will be used.",
-            tmdata_path,
+            "Unable to retrieve SKA Low ITF subarrays from TMData source %s.",
+            get_settings().low_itf_tmdata,
             exc_info=True,
         )
-        return _CACHE.subarrays or []
+        return []
 
-    _CACHE.subarrays = subarrays
-    _CACHE.complete = complete
-    return subarrays
-
-
-def _get_itf_subarrays(tmdata: TMData) -> tuple[list[SubarrayDetail], bool]:
-    """
-    :return: The subarrays for the environments that could be parsed, and
-        whether every environment was parsed.
-    """
-    keys = set(tmdata)
     environments = sorted(
         key.split("/")[0]
         for key in keys
@@ -126,7 +88,7 @@ def _get_itf_subarrays(tmdata: TMData) -> tuple[list[SubarrayDetail], bool]:
                 environment,
                 exc_info=True,
             )
-    return subarrays, len(subarrays) == len(environments)
+    return subarrays
 
 
 def _get_itf_subarray(tmdata: TMData, environment: str) -> SubarrayDetail:

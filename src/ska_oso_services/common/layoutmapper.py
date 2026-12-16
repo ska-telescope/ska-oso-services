@@ -9,7 +9,7 @@ labels rather than an error, and the stations are labelled by their ids.
 """
 
 import logging
-import time
+from functools import cache
 
 # TODO: Remove the GitLab dependency once TMData wraps all GitLab errors.
 from gitlab.exceptions import GitlabError
@@ -20,10 +20,6 @@ from ska_oso_services.settings import get_settings
 LOGGER = logging.getLogger(__name__)
 
 LOW_LAYOUT_FILE = "instrument/ska1_low/layout/low-layout.json"
-
-# How long to wait after a failed lookup before trying the TMData source again,
-# so that an unreachable source does not slow down every request.
-RETRY_INTERVAL_SECONDS = 300
 
 # The errors that mean the value could not be retrieved from TMData
 _TMDATA_LOOKUP_ERRORS = (
@@ -42,22 +38,17 @@ _TMDATA_LOOKUP_ERRORS = (
 )
 
 
-class _LabelCache:
+@cache
+def low_layout_tmdata() -> TMData | None:
     """
-    Holds the loaded labels, which are kept once loaded. After a failed load
-    the source is tried again on a later call, at most once per retry interval.
+    The TMData of the SKA Low layout, read from the source in LOW_LAYOUT_TMDATA.
+
+    It is read once per process, so a change to LOW_LAYOUT_TMDATA, or to the data it refers to,
+    needs a restart. A failure to read it is not cached, so it is tried again
+    on the next call.
     """
-
-    def __init__(self):
-        self.labels: dict[int, str] | None = None
-        self.retry_after: float = 0.0
-
-    def clear(self):
-        self.labels = None
-        self.retry_after = 0.0
-
-
-_CACHE = _LabelCache()
+    tmdata_path = get_settings().low_layout_tmdata
+    return TMData([tmdata_path], update=True) if tmdata_path else None
 
 
 def get_low_station_labels() -> dict[int, str]:
@@ -65,19 +56,14 @@ def get_low_station_labels() -> dict[int, str]:
     Fetches the label of each SKA Low station from the SKA Low layout.
 
     :return: The labels by station id, or an empty dict if the LOW_LAYOUT_TMDATA
-        source is not set or the layout has not been retrieved.
+        source is not set or the layout could not be retrieved.
     """
-    if _CACHE.labels is not None:
-        return _CACHE.labels
-
-    tmdata_path = get_settings().low_layout_tmdata
-    if not tmdata_path or time.monotonic() < _CACHE.retry_after:
-        return {}
-
-    _CACHE.retry_after = time.monotonic() + RETRY_INTERVAL_SECONDS
     try:
-        layout = TMData([tmdata_path], update=True)[LOW_LAYOUT_FILE].get_dict()
-        labels = {
+        tmdata = low_layout_tmdata()
+        if tmdata is None:
+            return {}
+        layout = tmdata[LOW_LAYOUT_FILE].get_dict()
+        return {
             receptor["station_id"]: receptor["station_label"] for receptor in layout["receptors"]
         }
     except _TMDATA_LOOKUP_ERRORS:
@@ -85,10 +71,7 @@ def get_low_station_labels() -> dict[int, str]:
             "Unable to retrieve the SKA Low station labels from %s in TMData source %s. "
             "The stations will be labelled by their ids.",
             LOW_LAYOUT_FILE,
-            tmdata_path,
+            get_settings().low_layout_tmdata,
             exc_info=True,
         )
         return {}
-
-    _CACHE.labels = labels
-    return labels

@@ -166,10 +166,10 @@ def test_configuration_get_succeeds_when_itf_tmdata_is_unavailable():
     The ITF telescopes are supplementary, so a failure to retrieve them
     should not affect the rest of the configuration.
     """
-    itfmapper._CACHE.clear()
+    itfmapper.low_itf_tmdata.cache_clear()
     with mock.patch.object(itfmapper, "TMData", side_effect=RuntimeError("unreachable")):
         response = configuration_get()
-    itfmapper._CACHE.clear()
+    itfmapper.low_itf_tmdata.cache_clear()
 
     assert list(response.telescopes) == ["ska_mid", "ska_mid_itf", "ska_low"]
     assert response.issues == []
@@ -212,28 +212,10 @@ def test_configuration_get_does_not_duplicate_stations():
 def test_configuration_get_has_no_issues_when_stations_are_in_osd_receptors():
     detail = _detail_with_stations(_osd_low_itf_receptors())
 
-    with mock.patch.object(
-        configuration_api, "get_itf_subarrays", return_value=[detail]
-    ) as mock_get_itf_subarrays:
+    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=[detail]):
         response = configuration_get()
 
     assert response.issues == []
-    # No mismatch, so no refresh is requested
-    mock_get_itf_subarrays.assert_called_once_with()
-
-
-def test_configuration_get_refreshes_itf_data_when_stations_are_not_in_osd_receptors():
-    mismatched = _detail_with_stations([1])
-    corrected = _detail_with_stations(_osd_low_itf_receptors())
-
-    with mock.patch.object(
-        configuration_api, "get_itf_subarrays", side_effect=[[mismatched], [corrected]]
-    ) as mock_get_itf_subarrays:
-        response = configuration_get()
-
-    assert mock_get_itf_subarrays.call_args_list == [mock.call(), mock.call(refresh=True)]
-    assert response.issues == []
-    assert {receptor.label for receptor in _receptors(response, "ska_low_itf_test")} == {"s"}
 
 
 def test_configuration_get_does_not_modify_cached_osd_configuration():

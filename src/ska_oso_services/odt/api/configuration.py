@@ -35,15 +35,10 @@ router = APIRouter()
 def configuration_get() -> Configuration:
     LOGGER.debug("GET /configuration")
     configuration = configuration_from_osd()
-    # The OSD configuration is cached, whereas the SKA Low station labels and
-    # ITF subarray details can be reloaded, so they are added on each request.
+    # The SKA Low station labels and ITF subarray details are added on each
+    # request, so that a failure to retrieve them is retried on a later request.
     itf_subarrays = get_itf_subarrays()
     issues = _stations_not_in_receptors(itf_subarrays)
-    if issues:
-        # The ITF data may have been corrected since it was loaded, so check
-        # again (at most once per retry interval) before reporting the issues
-        itf_subarrays = get_itf_subarrays(refresh=True)
-        issues = _stations_not_in_receptors(itf_subarrays)
 
     return configuration.model_copy(
         update={
