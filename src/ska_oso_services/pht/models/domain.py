@@ -5,7 +5,7 @@ Model specific for the pht
 from enum import StrEnum
 from typing import Optional
 
-from pydantic import ConfigDict, EmailStr, Field
+from pydantic import ConfigDict, Field
 from ska_oso_pdm.proposal import ProposalAccess, ProposalPermissions, ProposalRole
 from ska_ost_osd.osd.views import pht as osd_pht
 
@@ -42,19 +42,6 @@ class PrslRole(StrEnum):
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}.{self.name}(gid={self.value!r})"
-
-
-class EmailRequest(AppModel):
-    """
-    Schema for incoming email request.
-
-    Attributes:
-        email (EmailStr): The recipient's email address.
-        prsl_id (str): The SKAO proposal ID.
-    """
-
-    email: EmailStr
-    prsl_id: str
 
 
 class ProposalAccessResponse(AppModel):
