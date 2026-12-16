@@ -513,6 +513,40 @@ class TestPutProposalAPI:
         assert_json_is_equal(result.text, proposal_obj.model_dump_json())
 
     @pytest.mark.parametrize(
+        "scopes,expected_status",
+        [
+            ([Scope.PHT_READWRITE], HTTPStatus.OK),
+            # The group checks don't look at scopes, so a PI's read-only token must be refused
+            ([Scope.PHT_READ], HTTPStatus.FORBIDDEN),
+        ],
+    )
+    @mock.patch(f"{PRSL_MODULE}.oda.uow", autospec=True)
+    def test_proposal_put_needs_readwrite_scope(self, mock_uow, scopes, expected_status, client):
+        proposal_obj = TestDataFactory.proposal()
+        proposal_id = proposal_obj.prsl_id
+        uow_mock = mock.MagicMock()
+        uow_mock.prsls.add.return_value = proposal_obj
+        uow_mock.prsls.get.return_value = proposal_obj
+        mock_uow().__enter__.return_value = uow_mock
+        # A PI's token carries their group and every group above it
+        base = f"app:pht:{proposal_id}"
+        token = mint_test_token(
+            audience="test:pht",
+            roles=[Role.ANY],
+            scopes=scopes,
+            groups=[base, f"{base}/w", f"{base}/w/a"],
+        )
+
+        result = client.put(
+            f"{PROPOSAL_API_URL}/{proposal_id}",
+            data=proposal_obj.model_dump_json(),
+            headers={"Content-type": "application/json", "Authorization": f"Bearer {token}"},
+        )
+
+        assert result.status_code == expected_status, result.text
+        assert uow_mock.prsls.add.called == (expected_status == HTTPStatus.OK)
+
+    @pytest.mark.parametrize(
         "proposal_status,permissions",
         [
             ("submitted", ["view", "update"]),
@@ -956,6 +990,27 @@ class TestGetUserEmail:
         # A portal contract violation, so a (logged) 502 rather than our own 500
         assert response.status_code == HTTPStatus.BAD_GATEWAY
         assert "preferred_username" in response.json()["detail"]
+
+    @mock.patch(f"{PRSL_MODULE}.UserPortalService.search_users", new_callable=mock.AsyncMock)
+    def test_get_user_by_email_ignores_fuzzy_matches(self, mock_search_users, client_get):
+        # The search also matches on names, so it can return someone with another address
+        someone_else = EMAIL_TEST_CASES[0][1][0] | {"email": "someone.else@example.org"}
+        mock_search_users.return_value = {"results": [someone_else]}
+
+        response = client_get(f"{PHT_BASE_API_URL}/prsls/member/someone@example.org")
+
+        assert response.status_code == HTTPStatus.NOT_FOUND
+
+    @mock.patch(f"{PRSL_MODULE}.UserPortalService.search_users", new_callable=mock.AsyncMock)
+    def test_get_user_by_email_matches_case_insensitively(self, mock_search_users, client_get):
+        fuzzy = EMAIL_TEST_CASES[0][1][0] | {"email": "someone.else@example.org"}
+        exact = EMAIL_TEST_CASES[0][1][0] | {"email": "Someone@Example.org"}
+        mock_search_users.return_value = {"results": [fuzzy, exact]}
+
+        response = client_get(f"{PHT_BASE_API_URL}/prsls/member/someone@example.org")
+
+        assert response.status_code == HTTPStatus.OK
+        assert response.json()["email"] == "Someone@Example.org"
 
     @mock.patch(f"{PRSL_MODULE}.UserPortalService.search_users", new_callable=mock.AsyncMock)
     def test_get_user_by_email_user_not_found(self, mock_search_users, client_get):

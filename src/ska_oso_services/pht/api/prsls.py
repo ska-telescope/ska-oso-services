@@ -400,7 +400,7 @@ def update_proposal(
         SecurityService,
         Security(
             roles={Role.ANY},
-            scopes={Scope.PHT_READ, Scope.PHT_READWRITE},
+            scopes={Scope.PHT_READWRITE},
         ),
     ],
 ) -> Proposal:
@@ -680,6 +680,8 @@ async def get_user_by_email(
     result = parse_portal_response(
         UserSearchResponse, await service.search_users(query=email, limit=5)
     )
-    if result.results:
-        return result.results[0].model_dump(mode="json")
+    # The search is fuzzy over names and addresses, so only an exact address match will do
+    for user in result.results:
+        if user.email.casefold() == email.casefold():
+            return user.model_dump(mode="json")
     raise NotFoundError(detail=f"User not found with email: {email}")
