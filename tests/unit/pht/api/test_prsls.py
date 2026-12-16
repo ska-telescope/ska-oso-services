@@ -278,11 +278,6 @@ class TestProposalAPI:
 
         uow_mock = mock.MagicMock()
         uow_mock.prsls.get.side_effect = KeyError(proposal_id)
-        uow_mock.prslacc.query.return_value = [
-            TestDataFactory.proposal_access(
-                access_id="acc-1", user_id="user-123", prsl_id=proposal_id
-            )
-        ]
 
         mock_oda.return_value.__enter__.return_value = uow_mock
         mock_oda.return_value.__exit__.return_value = None
@@ -302,11 +297,6 @@ class TestProposalAPI:
 
         uow_mock = mock.MagicMock()
         uow_mock.prsls.get.return_value = proposal
-        uow_mock.prslacc.query.return_value = [
-            TestDataFactory.proposal_access(
-                access_id="acc-1", user_id="user-123", prsl_id=proposal_id
-            )
-        ]
 
         mock_oda.return_value.__enter__.return_value = uow_mock
         mock_oda.return_value.__exit__.return_value = None

@@ -28,6 +28,9 @@ Unreleased
 
     * ``POST /pht/prsls/send-email/``: use ``POST /pht/prsls/{prsl_id}/invites``
     * ``GET /pht/prsls/member/{email}``: use ``GET /pht/users/search?q=<email>``
+
+  * [BREAKING] Removed, answering 404 Not Found, as the ODA no longer stores proposal access records:
+
     * ``POST /pht/proposal-access/create``: use ``POST /pht/prsls/{prsl_id}/invites``
     * ``GET /pht/proposal-access/user``: use ``GET /pht/prsls/mine``
     * ``GET /pht/proposal-access/{prsl_id}``: use ``GET /pht/prsls/{prsl_id}/members``

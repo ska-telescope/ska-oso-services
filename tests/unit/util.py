@@ -13,7 +13,6 @@ from ska_aaa_authhelpers.test_helpers import TEST_USER
 from ska_oso_pdm.builders import low_imaging_sb, mid_imaging_sb
 from ska_oso_pdm.project import Project
 from ska_oso_pdm.proposal import Proposal
-from ska_oso_pdm.proposal.proposal_access import ProposalAccess
 from ska_oso_pdm.proposal_management import PanelDecision, PanelReview
 from ska_oso_pdm.proposal_management.panel import Panel, ProposalAssignment, ReviewerAssignment
 from ska_oso_pdm.sb_definition import ObservingConstraints, SBDefinition, SBDefinitionID
@@ -382,30 +381,6 @@ class TestDataFactory:
         }
 
         return data
-
-    @staticmethod
-    def proposal_access(
-        access_id: str = "prpacc-t0001test",
-        prsl_id: str = "prp-t0010test",
-        user_id: str = "usr-t0001test",
-        role: str = "Principal Investigator",
-        permissions: list[str] = None,
-    ) -> ProposalAccess:
-        if permissions is None:
-            permissions = ["view"]
-
-        data = {
-            "access_id": access_id,
-            "prsl_id": prsl_id,
-            "user_id": user_id,
-            "role": role,
-            "permissions": permissions,
-        }
-
-        proposal_access = ProposalAccess.model_validate_json(json.dumps(data))
-        set_identifier(proposal_access, access_id)
-
-        return proposal_access
 
     @staticmethod
     def proposal_by_category(prsl_id, science_category, *, info_as="dict"):

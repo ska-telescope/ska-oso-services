@@ -29,8 +29,6 @@ def test_indigo_token_accepted_for_reviews(mock_uow, live_client, indigo_token):
 @mock.patch("ska_oso_services.pht.api.prsls.oda.uow")
 def test_indigo_token_accepted_for_proposals(mock_uow, live_client, indigo_token):
     """Real Indigo token with pht:read is accepted at GET /prsls/mine."""
-    mock_uow.return_value.__enter__.return_value.prslacc.query.return_value = []
-
     response = live_client.get(
         f"{get_settings().api_path_prefix}/pht/prsls/mine",
         headers={"Authorization": f"Bearer {indigo_token}"},
