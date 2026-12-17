@@ -63,19 +63,21 @@ class Receptor(BaseModel):
     label: str
 
 
-# The aim is to get to a consistent id and label for each receptor.
+# The receptors of a subarray are the OSD receptor ids. Its expanded_receptors
+# give a consistent id and label for each receptor:
 # * For the SKA Mid receptors their ids, are the same as their labels.
 # * The SKA Low receptors are labelled from the SKA Low layout,
-# * and the SKA Low ITF receptors from their ITF's TMData
+# * and the SKA Low ITF receptors from their ITF's TMData, with any ITF station
+#   missing from the OSD receptors added
 # see odt.api.configuration.
 
 
 class MidSubarray(odt.MidSubarray):
-    receptors: list[Receptor]
+    expanded_receptors: list[Receptor]
 
 
 class LowSubarray(odt.LowSubarray):
-    receptors: list[Receptor]
+    expanded_receptors: list[Receptor]
 
 
 class MidTelescopeConfiguration(AppModel):
@@ -162,17 +164,18 @@ def labelled_subarray(
     labels: dict[str | int, str] | None = None,
 ) -> MidSubarray | LowSubarray:
     """
-    Converts an OSD subarray, giving each receptor id alongside its label.
+    Converts an OSD subarray, keeping its OSD receptor ids and giving each of
+    its expanded receptors alongside its label.
 
-    :param receptor_ids: The allowed receptor ids, if not the OSD receptors.
+    :param receptor_ids: The expanded receptor ids, if not the OSD receptors.
     :param labels: The receptor labels. A receptor without one is labelled by its id.
     """
     labels = labels or {}
     receptor_ids = subarray.receptors if receptor_ids is None else receptor_ids
     subarray_type = MidSubarray if isinstance(subarray, odt.MidSubarray) else LowSubarray
     return subarray_type(
-        **subarray.model_dump(exclude={"receptors"}),
-        receptors=[
+        **subarray.model_dump(),
+        expanded_receptors=[
             Receptor(id=receptor_id, label=labels.get(receptor_id, str(receptor_id)))
             for receptor_id in receptor_ids
         ],

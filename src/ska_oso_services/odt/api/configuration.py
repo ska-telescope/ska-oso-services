@@ -11,6 +11,7 @@ from ska_oso_services.common.layoutmapper import get_low_station_labels
 from ska_oso_services.common.osdmapper import (
     LOW_ITF_TELESCOPE_IDS,
     Configuration,
+    LowSubarray,
     LowTelescopeConfiguration,
     Receptor,
     configuration_from_osd,
@@ -77,8 +78,8 @@ def _itf_subarrays_with_telescopes(
 
 def _with_low_station_labels(ska_low: LowTelescopeConfiguration) -> LowTelescopeConfiguration:
     """
-    Labels the SKA Low stations from the SKA Low layout. A station without a
-    label keeps its id as its label.
+    Labels the SKA Low stations of the expanded receptors from the SKA Low
+    layout. A station without a label keeps its id as its label.
     """
     labels = get_low_station_labels()
     return ska_low.model_copy(
@@ -86,9 +87,9 @@ def _with_low_station_labels(ska_low: LowTelescopeConfiguration) -> LowTelescope
             "subarrays": [
                 subarray.model_copy(
                     update={
-                        "receptors": [
+                        "expanded_receptors": [
                             Receptor(id=receptor.id, label=labels.get(receptor.id, receptor.label))
-                            for receptor in subarray.receptors
+                            for receptor in subarray.expanded_receptors
                         ]
                     }
                 )
@@ -101,7 +102,7 @@ def _with_low_station_labels(ska_low: LowTelescopeConfiguration) -> LowTelescope
 def _itf_telescope(detail: SubarrayDetail) -> LowTelescopeConfiguration:
     """
     The configuration of an ITF telescope: its OSD configuration, with its
-    stations as the receptors of its subarrays, labelled from the TMData.
+    stations in the receptors of its subarrays, labelled from the TMData.
     """
     telescope_id = itf_telescope_id(detail.name)
     osd_subarrays, shared = itf_osd_subarrays(Telescope.SKA_LOW, telescope_id)
@@ -110,28 +111,28 @@ def _itf_telescope(detail: SubarrayDetail) -> LowTelescopeConfiguration:
     return configuration.model_copy(
         update={
             "subarrays": [
-                labelled_subarray(
-                    subarray, _allowed_receptor_ids(subarray, shared, detail), labels
-                )
-                for subarray in osd_subarrays
+                _itf_subarray(subarray, shared, detail, labels) for subarray in osd_subarrays
             ]
         }
     )
 
 
-def _allowed_receptor_ids(
-    subarray: OSDLowSubarray, shared: bool, detail: SubarrayDetail
-) -> list[int]:
+def _itf_subarray(
+    subarray: OSDLowSubarray, shared: bool, detail: SubarrayDetail, labels: dict[int, str]
+) -> LowSubarray:
     """
-    any ITF station missing from the OSD is added, based on the ITF's allowed stations,
-    so that a mismatch between the two sources does not prevent the station being used.
+    An ITF subarray. The shared OSD ITF subarray has the receptors of every
+    ITF, so an ITF on it has only its own stations as its receptors. Otherwise
+    the OSD subarray is the ITF's own, and any of the ITF's allowed stations
+    missing from its receptors are added to its expanded receptors, so that a
+    mismatch between the two sources does not prevent the station being used.
     """
     station_ids = list(dict.fromkeys(station.id for station in detail.allowed_stations))
     if shared:
-        return station_ids
-    receptor_ids = list(subarray.receptors)
-    receptor_ids.extend(station_id for station_id in station_ids if station_id not in receptor_ids)
-    return receptor_ids
+        subarray = subarray.model_copy(update={"receptors": station_ids})
+    expanded_ids = list(subarray.receptors)
+    expanded_ids.extend(station_id for station_id in station_ids if station_id not in expanded_ids)
+    return labelled_subarray(subarray, expanded_ids, labels)
 
 
 def _stations_not_in_receptors(itf_subarrays: list[SubarrayDetail]) -> list[ValidationIssue]:
@@ -153,7 +154,7 @@ def _stations_not_in_receptors(itf_subarrays: list[SubarrayDetail]) -> list[Vali
                         subarray,
                         detail,
                         unknown_ids,
-                        f"$.{telescope_id}.subarrays[{index}].receptors",
+                        f"$.{telescope_id}.subarrays[{index}].expanded_receptors",
                     )
                 )
     return issues
@@ -165,7 +166,7 @@ def _station_issue(
     return ValidationIssue(
         message=f"The allowed stations {unknown_ids} of the '{detail.name}' telescope are "
         f"not in the OSD receptors of the '{subarray.name}' subarray. They have been added "
-        "to its receptors, but may fail validation against it.",
+        "to its expanded_receptors, but may fail validation against it.",
         field=field,
         level=ValidationIssueType.WARNING,
     )

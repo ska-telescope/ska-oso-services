@@ -77,18 +77,46 @@ def test_configuration_get_response_is_read_back_as_the_same_telescopes():
     assert Configuration.model_validate(response.model_dump(mode="json")) == response
 
 
-def test_configuration_get_gives_each_itf_telescope_its_own_labelled_stations():
+def test_configuration_get_gives_each_itf_telescope_only_its_own_labelled_stations():
+    """
+    The ITF telescopes share the OSD Low_ITF subarray, so each has only its own
+    stations, not every receptor of the shared subarray.
+    """
     response = configuration_get()
 
-    assert _receptors(response, "ska_low_itf_ci") == [
+    assert _receptors(response, "ska_low_itf_ci") == [51, 52]
+    assert _expanded_receptors(response, "ska_low_itf_ci") == [
         Receptor(id=51, label="ci5-1"),
         Receptor(id=52, label="ci5-2"),
     ]
-    assert _receptors(response, "ska_low_itf_em") == [
+    assert _receptors(response, "ska_low_itf_em") == [31, 32, 41, 42]
+    assert _expanded_receptors(response, "ska_low_itf_em") == [
         Receptor(id=31, label="em3-1"),
         Receptor(id=32, label="em3-2"),
         Receptor(id=41, label="em4-1"),
         Receptor(id=42, label="em4-2"),
+    ]
+
+
+def test_configuration_get_adds_itf_stations_missing_from_its_own_osd_subarray_to_expanded():
+    """
+    Once the OSD has a telescope for an ITF, its subarray's receptors are the
+    ITF's own, so they are kept, and any ITF station missing from them is added
+    to the expanded receptors.
+    """
+    (osd_subarray,), _ = itf_osd_subarrays(Telescope.SKA_LOW, "ska_low_itf_ci")
+    own_subarray = osd_subarray.model_copy(update={"receptors": [51, 60]})
+
+    with mock.patch.object(
+        configuration_api, "itf_osd_subarrays", return_value=([own_subarray], False)
+    ):
+        response = configuration_get()
+
+    assert _receptors(response, "ska_low_itf_ci") == [51, 60]
+    assert _expanded_receptors(response, "ska_low_itf_ci") == [
+        Receptor(id=51, label="ci5-1"),
+        Receptor(id=60, label="60"),
+        Receptor(id=52, label="ci5-2"),
     ]
 
 
@@ -97,9 +125,9 @@ def test_configuration_get_gives_the_itf_telescopes_the_osd_low_itf_subarray():
     (osd_subarray,), _ = itf_osd_subarrays(Telescope.SKA_LOW, "ska_low_itf_ci")
 
     itf_subarray = response.ska_low_itf_ci.subarrays[0]
-    assert itf_subarray.model_dump(exclude={"receptors"}) == osd_subarray.model_dump(
-        exclude={"receptors"}
-    )
+    assert itf_subarray.model_dump(
+        exclude={"receptors", "expanded_receptors"}
+    ) == osd_subarray.model_dump(exclude={"receptors"})
     # The rest of an ITF telescope's configuration is SKA Low's
     assert response.ska_low_itf_ci.constraints == (response.ska_low.constraints)
 
@@ -111,7 +139,10 @@ def test_configuration_get_gives_the_mid_itf_telescope_the_osd_mid_itf_subarray(
     assert shared
     mid_itf = response.ska_mid_itf
     assert [subarray.name for subarray in mid_itf.subarrays] == ["Mid_ITF"]
-    assert [receptor.id for receptor in mid_itf.subarrays[0].receptors] == (osd_subarray.receptors)
+    assert mid_itf.subarrays[0].receptors == osd_subarray.receptors
+    assert [
+        receptor.id for receptor in mid_itf.subarrays[0].expanded_receptors
+    ] == osd_subarray.receptors
     # The rest of the Mid ITF telescope's configuration is SKA Mid's
     ska_mid = response.ska_mid
     assert mid_itf.frequency_band == ska_mid.frequency_band
@@ -122,7 +153,8 @@ def test_configuration_get_labels_low_stations_from_the_low_layout():
     response = configuration_get()
 
     ska_low = response.ska_low
-    assert ska_low.subarrays[0].receptors == [
+    assert ska_low.subarrays[0].receptors == [345, 350, 352, 431]
+    assert ska_low.subarrays[0].expanded_receptors == [
         Receptor(id=345, label="S8-1"),
         Receptor(id=350, label="S8-6"),
         Receptor(id=352, label="S9-2"),
@@ -131,7 +163,7 @@ def test_configuration_get_labels_low_stations_from_the_low_layout():
     assert all(
         receptor.label != str(receptor.id)
         for subarray in ska_low.subarrays
-        for receptor in subarray.receptors
+        for receptor in subarray.expanded_receptors
     )
 
 
@@ -139,7 +171,7 @@ def test_configuration_get_labels_itf_stations_from_their_itf_not_the_low_layout
     """Station 51 is C51 in the SKA Low layout, but ci5-1 at the ITF"""
     response = configuration_get()
 
-    assert _receptors(response, "ska_low_itf_ci")[0] == Receptor(id=51, label="ci5-1")
+    assert Receptor(id=51, label="ci5-1") in _expanded_receptors(response, "ska_low_itf_ci")
 
 
 def test_configuration_get_labels_low_stations_by_their_id_when_the_layout_is_unavailable():
@@ -147,7 +179,7 @@ def test_configuration_get_labels_low_stations_by_their_id_when_the_layout_is_un
         response = configuration_get()
 
     assert response.ska_low == configuration_from_osd().ska_low
-    assert _receptors(response, "ska_low")[0] == Receptor(id=345, label="345")
+    assert _expanded_receptors(response, "ska_low")[0] == Receptor(id=345, label="345")
 
 
 def test_configuration_get_labels_mid_receptors_by_their_id():
@@ -155,8 +187,10 @@ def test_configuration_get_labels_mid_receptors_by_their_id():
 
     for telescope_id in ("ska_mid", "ska_mid_itf"):
         for subarray in getattr(response, telescope_id).subarrays:
-            assert all(receptor.label == str(receptor.id) for receptor in subarray.receptors)
-    assert _receptors(response, "ska_mid")[0] == Receptor(id="SKA001", label="SKA001")
+            assert all(
+                receptor.label == str(receptor.id) for receptor in subarray.expanded_receptors
+            )
+    assert _expanded_receptors(response, "ska_mid")[0] == Receptor(id="SKA001", label="SKA001")
 
 
 def test_configuration_get_succeeds_when_itf_tmdata_is_unavailable():
@@ -186,15 +220,15 @@ def test_configuration_get_reports_stations_not_in_osd_receptors():
         ValidationIssue(
             message="The allowed stations [51, 52] of the 'SKA-Low-ITF-CI' telescope are not "
             "in the OSD receptors of the 'Low_ITF' subarray. They have been added to its "
-            "receptors, but may fail validation against it.",
-            field="$.ska_low_itf_ci.subarrays[0].receptors",
+            "expanded_receptors, but may fail validation against it.",
+            field="$.ska_low_itf_ci.subarrays[0].expanded_receptors",
             level=ValidationIssueType.WARNING,
         ),
         ValidationIssue(
             message="The allowed stations [31, 32, 41, 42] of the 'SKA-Low-ITF-EM' telescope are "
             "not in the OSD receptors of the 'Low_ITF' subarray. They have been added to its "
-            "receptors, but may fail validation against it.",
-            field="$.ska_low_itf_em.subarrays[0].receptors",
+            "expanded_receptors, but may fail validation against it.",
+            field="$.ska_low_itf_em.subarrays[0].expanded_receptors",
             level=ValidationIssueType.WARNING,
         ),
     ]
@@ -206,7 +240,8 @@ def test_configuration_get_does_not_duplicate_stations():
     with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=[detail]):
         response = configuration_get()
 
-    assert [receptor.id for receptor in _receptors(response, "ska_low_itf_ci")] == [1, 2]
+    assert _receptors(response, "ska_low_itf_ci") == [1, 2]
+    assert [receptor.id for receptor in _expanded_receptors(response, "ska_low_itf_ci")] == [1, 2]
 
 
 def test_configuration_get_has_no_issues_when_stations_are_in_osd_receptors():
@@ -265,3 +300,7 @@ def _telescopes(configuration):
 
 def _receptors(configuration, telescope_id):
     return getattr(configuration, telescope_id).subarrays[0].receptors
+
+
+def _expanded_receptors(configuration, telescope_id):
+    return getattr(configuration, telescope_id).subarrays[0].expanded_receptors

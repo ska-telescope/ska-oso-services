@@ -191,14 +191,23 @@ def test_configuration_is_read_back_as_the_telescope_type_of_each_telescope():
     assert type(value.ska_low) is LowTelescopeConfiguration
 
 
-def test_configuration_from_osd_labels_receptors_by_id():
+def test_configuration_from_osd_labels_expanded_receptors_by_id():
     """The SKA Low station labels are added per request - see odt.api.configuration"""
     value = configuration_from_osd()
 
-    mid_receptor = value.ska_mid.subarrays[0].receptors[0]
-    low_receptor = value.ska_low.subarrays[0].receptors[0]
+    mid_receptor = value.ska_mid.subarrays[0].expanded_receptors[0]
+    low_receptor = value.ska_low.subarrays[0].expanded_receptors[0]
     assert mid_receptor == Receptor(id="SKA001", label="SKA001")
     assert low_receptor == Receptor(id=345, label="345")
+
+
+def test_configuration_from_osd_keeps_the_osd_receptor_ids():
+    value = configuration_from_osd()
+
+    for subarray in [*value.ska_mid.subarrays, *value.ska_low.subarrays]:
+        assert subarray.receptors == [receptor.id for receptor in subarray.expanded_receptors]
+    assert value.ska_mid.subarrays[0].receptors[0] == "SKA001"
+    assert value.ska_low.subarrays[0].receptors[0] == 345
 
 
 def test_mid_itf_telescope_uses_the_mid_itf_subarray_until_the_osd_has_the_telescope():
