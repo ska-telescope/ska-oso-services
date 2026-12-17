@@ -6,8 +6,11 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 Unreleased
 **********
+
+18.2.0
+******
 * Adds a `name`, e.g. `SKA Low`, and a `telescope_type` (`ska_mid` or `ska_low`) to each telescope in the `GET /odt/configuration` response. The `telescope_type` says which configuration it has, and is the PDM `TelescopeType` to use for it.
-* Adds `expanded_receptors` to each subarray in the `GET /odt/configuration` response: a list of `{id, label}` for each receptor the subarray can use. 
+* Adds `expanded_receptors` to each subarray in the `GET /odt/configuration` response: a list of `{id, label}` for each receptor the subarray can use.
 * Labels the SKA Low stations in the `GET /odt/configuration` response from the SKA Low layout, e.g. `S8-1` for station 345, read from the new `global.oso.low_layout_tmdata` Helm value (environment variable `LOW_LAYOUT_TMDATA`), by default `car:ska-telmodel-data?main#tmdata`. The SKA Low ITF stations are labelled from their ITF's TMData, and the SKA Mid receptors by their ids.
 * Adds the SKA Low ITFs in the `LOW_ITF_TMDATA` source as the `ska_low_itf_ci` and `ska_low_itf_em` telescopes in the `GET /odt/configuration` response, each with only its own stations as the `receptors` and, labelled, the `expanded_receptors` of its subarray. Each is `null` and reported in the `issues` if the configuration is not valid.
   Note: Until the OSD has a telescope for each ITF, a Low ITF telescope has the `Low_ITF` subarray, and the rest of the configuration, of SKA Low. The `Low_ITF` subarray is no longer listed for `ska_low`.
