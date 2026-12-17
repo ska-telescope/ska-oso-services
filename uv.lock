@@ -2581,9 +2581,9 @@ dependencies = [
     { name = "pydantic", extra = ["email"] },
     { name = "ska-ser-skuid" },
 ]
-sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-oso-pdm/28.3.0/ska_oso_pdm-28.3.0.tar.gz", hash = "sha256:52939ee4b0a29f930283a5e700bd3ae0cdc033535139cf616231fbc20f555bd4", size = 0, upload-time = "2026-09-24T15:41:29.698Z" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-oso-pdm/28.3.0/ska_oso_pdm-28.3.0.tar.gz", hash = "sha256:52939ee4b0a29f930283a5e700bd3ae0cdc033535139cf616231fbc20f555bd4", size = 95534, upload-time = "2026-09-24T15:41:29.698Z" }
 wheels = [
-    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-oso-pdm/28.3.0/ska_oso_pdm-28.3.0-py3-none-any.whl", hash = "sha256:8fb8f65201f1927012a78e3d4c134031d2ca401810d2633f2de6b5d6ff8cb378", size = 0, upload-time = "2026-09-24T15:41:29.927Z" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-oso-pdm/28.3.0/ska_oso_pdm-28.3.0-py3-none-any.whl", hash = "sha256:8fb8f65201f1927012a78e3d4c134031d2ca401810d2633f2de6b5d6ff8cb378", size = 72032, upload-time = "2026-09-24T15:41:29.927Z" },
 ]
 
 [[package]]
@@ -2623,7 +2623,6 @@ dev = [
     { name = "ska-ser-xray" },
 ]
 docs = [
-    { name = "mistune" },
     { name = "myst-parser" },
     { name = "ska-ser-sphinx-theme" },
     { name = "sphinx-pydantic" },
@@ -2634,14 +2633,14 @@ docs = [
 requires-dist = [
     { name = "aiosmtplib", specifier = ">=5.1.3,<6.0.0" },
     { name = "astroplan", specifier = ">=0.10.1,<0.11.0" },
-    { name = "astropy", specifier = ">=8.0.1" },
+    { name = "astropy", specifier = ">=8.0.1,<9.0.0" },
     { name = "astroquery", specifier = ">=0.4.11,<0.5.0" },
     { name = "boto3", specifier = ">=1.43.91,<2.0.0" },
-    { name = "fastapi", extras = ["standard"], specifier = ">=0.141.1" },
+    { name = "fastapi", extras = ["standard"], specifier = ">=0.141.1,<1.0.0" },
     { name = "matplotlib", specifier = ">=3.11.1,<4.0.0" },
     { name = "msal", specifier = ">=1.38.0,<2.0.0" },
     { name = "numpy", specifier = ">=2.5.3,<3.0.0" },
-    { name = "psycopg", extras = ["binary"], specifier = ">=3.0" },
+    { name = "psycopg", extras = ["binary"], specifier = ">=3.0,<4.0" },
     { name = "pydantic", specifier = ">=2.13,<3.0" },
     { name = "pydantic-settings", specifier = ">=2.15,<3.0" },
     { name = "python-dateutil", specifier = ">=2.9,<3.0" },
@@ -2656,19 +2655,18 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "deepdiff", specifier = ">=7.0.0" },
-    { name = "httpx", specifier = ">=0.20" },
-    { name = "pytest", specifier = ">=8.2.2" },
-    { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "ruff", specifier = ">=0.15.20" },
-    { name = "ska-ser-xray", specifier = ">=0.7.0" },
+    { name = "deepdiff", specifier = ">=9.0.0,<10.0.0" },
+    { name = "httpx", specifier = ">=0.28.1,<0.29.0" },
+    { name = "pytest", specifier = ">=9.0.0,<10.0.0" },
+    { name = "pytest-cov", specifier = ">=7.0.0,<8.0.0" },
+    { name = "ruff", specifier = ">=0.17.4,<0.18.0" },
+    { name = "ska-ser-xray", specifier = ">=0.8.0,<0.9.0" },
 ]
 docs = [
-    { name = "mistune", specifier = ">=2" },
-    { name = "myst-parser", specifier = ">=4.0.1" },
-    { name = "ska-ser-sphinx-theme", specifier = ">=0.2.1" },
-    { name = "sphinx-pydantic", specifier = ">=0.1.1" },
-    { name = "sphinxcontrib-openapi", specifier = ">=0.8.4" },
+    { name = "myst-parser", specifier = ">=5.0.0,<6.0.0" },
+    { name = "ska-ser-sphinx-theme", specifier = ">=0.2.1,<0.3.0" },
+    { name = "sphinx-pydantic", specifier = ">=0.1.1,<0.2.0" },
+    { name = "sphinxcontrib-openapi", specifier = ">=0.10.0,<0.11.0" },
 ]
 
 [[package]]
@@ -2730,9 +2728,9 @@ dependencies = [
     { name = "sphinx" },
     { name = "sphinx-rtd-theme" },
 ]
-sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-ser-sphinx-theme/0.2.1/ska_ser_sphinx_theme-0.2.1.tar.gz", hash = "sha256:7a9eb46b00ce5fbc04ac8e7de563d5133ab61cda8717997f4d604767e98d2c4f", size = 0, upload-time = "2026-07-08T14:34:11.016Z" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-ser-sphinx-theme/0.2.1/ska_ser_sphinx_theme-0.2.1.tar.gz", hash = "sha256:7a9eb46b00ce5fbc04ac8e7de563d5133ab61cda8717997f4d604767e98d2c4f", size = 9350, upload-time = "2026-07-08T14:34:11.016Z" }
 wheels = [
-    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-ser-sphinx-theme/0.2.1/ska_ser_sphinx_theme-0.2.1-py3-none-any.whl", hash = "sha256:70fd0ab1678b0bad28bb7f9600a0f8d08a072b0d1179771cde06dac2f8992df8", size = 0, upload-time = "2026-07-08T14:34:10.54Z" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-ser-sphinx-theme/0.2.1/ska_ser_sphinx_theme-0.2.1-py3-none-any.whl", hash = "sha256:70fd0ab1678b0bad28bb7f9600a0f8d08a072b0d1179771cde06dac2f8992df8", size = 10450, upload-time = "2026-07-08T14:34:10.54Z" },
 ]
 
 [[package]]
