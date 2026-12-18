@@ -9,11 +9,10 @@ from random import randint
 from types import SimpleNamespace
 
 from deepdiff import DeepDiff
-from ska_db_oda.repository.domain import set_identifier
+from ska_aaa_authhelpers.test_helpers import TEST_USER
 from ska_oso_pdm.builders import low_imaging_sb, mid_imaging_sb
 from ska_oso_pdm.project import Project
 from ska_oso_pdm.proposal import Proposal
-from ska_oso_pdm.proposal.proposal_access import ProposalAccess
 from ska_oso_pdm.proposal_management import PanelDecision, PanelReview
 from ska_oso_pdm.proposal_management.panel import Panel, ProposalAssignment, ReviewerAssignment
 from ska_oso_pdm.sb_definition import ObservingConstraints, SBDefinition, SBDefinitionID
@@ -60,7 +59,8 @@ class TestDataFactory:
         without_metadata: bool = False,
     ) -> SBDefinition:
         sbd = mid_imaging_sb()
-        set_identifier(sbd, sbd_id)
+        # The PDM no longer allows a None ID, so None asks for a fresh one
+        sbd.sbd_id = sbd_id if sbd_id is not None else mint_skuid(EntityType.SBD)
 
         if without_metadata:
             sbd.metadata = None
@@ -83,7 +83,7 @@ class TestDataFactory:
         without_metadata: bool = False,
     ) -> SBDefinition:
         sbd = low_imaging_sb()
-        set_identifier(sbd, sbd_id)
+        sbd.sbd_id = sbd_id
 
         if without_metadata:
             sbd.metadata = None
@@ -102,7 +102,7 @@ class TestDataFactory:
         data = load_string_from_file("project.json")
         prj = Project.model_validate_json(data)
 
-        set_identifier(prj, prj_id)
+        prj.prj_id = prj_id if prj_id is not None else mint_skuid(EntityType.PRJ)
         prj.metadata.version = version
 
         for ob in prj.obs_blocks:
@@ -119,7 +119,7 @@ class TestDataFactory:
         data = load_string_from_file("project_with_mid_observation_set.json")
         prj = Project.model_validate_json(data)
 
-        set_identifier(prj, prj_id)
+        prj.prj_id = prj_id if prj_id is not None else mint_skuid(EntityType.PRJ)
         prj.metadata.version = version
 
         prj.prsl_ref = prsl_ref
@@ -138,7 +138,7 @@ class TestDataFactory:
         data = load_string_from_file("project_with_low_observation_set.json")
         prj = Project.model_validate_json(data)
 
-        set_identifier(prj, prj_id)
+        prj.prj_id = prj_id if prj_id is not None else mint_skuid(EntityType.PRJ)
         prj.metadata.version = version
 
         prj.prsl_ref = prsl_ref
@@ -153,7 +153,7 @@ class TestDataFactory:
         panel_id: str | None = None,
         review_id: str | None = None,
         prsl_id: str | None = None,
-        reviewer_id="string",
+        reviewer_id=TEST_USER,
     ) -> PanelReview:
         """
         Load a valid proposal review object from file and override review_id,
@@ -241,7 +241,7 @@ class TestDataFactory:
             "proposals": [],
         }
         panel = Panel.model_validate_json(json.dumps(data))
-        set_identifier(panel, panel_id)
+        panel.panel_id = panel_id
 
         return panel
 
@@ -290,7 +290,7 @@ class TestDataFactory:
         if name is None:
             name = f"Panel {randint(1000, 9999)}"
         data = {
-            "panel_id": "panel-Galactic-2025.2",
+            "panel_id": "pnl-ga1act1c2025",
             "name": name,
             "proposals": [
                 {"prsl_id": prsl_id_1, "assigned_on": "2025-05-21T09:30:00Z"},
@@ -312,7 +312,7 @@ class TestDataFactory:
             ],
         }
         panel = Panel.model_validate_json(json.dumps(data))
-        set_identifier(panel, panel_id)
+        panel.panel_id = panel_id
 
         return panel
 
@@ -341,7 +341,7 @@ class TestDataFactory:
         }
         # Let Pydantic handle nested objects
         panel = Panel.model_validate(data)
-        set_identifier(panel, panel_id)
+        panel.panel_id = panel_id
 
         return panel
 
@@ -362,7 +362,7 @@ class TestDataFactory:
     def proposal_report(
         prsl_id: str = "prp-t0009test",
         panel_id: str = "pnl-t0004test",
-        reviewer_id: str = "rev-t0002test",
+        reviewer_id: str = TEST_USER,
         review_id: str = "rvw-t0002test",
     ):
         data = {
@@ -383,34 +383,6 @@ class TestDataFactory:
         return data
 
     @staticmethod
-    def proposal_access(
-        access_id: str = "prpacc-t0001test",
-        prsl_id: str = "prp-t0010test",
-        user_id: str = "usr-t0001test",
-        role: str = "Principal Investigator",
-        permissions: list[str] = None,
-    ) -> ProposalAccess:
-        if permissions is None:
-            permissions = ["view"]
-
-        data = {
-            "access_id": access_id,
-            "prsl_id": prsl_id,
-            "user_id": user_id,
-            "role": role,
-            "permissions": permissions,
-        }
-
-        proposal_access = ProposalAccess.model_validate_json(json.dumps(data))
-        set_identifier(proposal_access, access_id)
-
-        return proposal_access
-
-    @staticmethod
-    def email_payload(email="test@example.com", prsl_id="SKAO123"):
-        return {"email": email, "prsl_id": prsl_id}
-
-    @staticmethod
     def proposal_by_category(prsl_id, science_category, *, info_as="dict"):
         """Module-level helper so it’s usable inside @parametrize."""
         if info_as == "dict":
@@ -424,16 +396,8 @@ class TestDataFactory:
 
 VALID_MID_SBDEFINITION_JSON = TestDataFactory.sbdefinition().model_dump_json()
 VALID_LOW_SBDEFINITION_JSON = TestDataFactory.lowsbdefinition().model_dump_json()
-SBDEFINITION_WITHOUT_ID_JSON = TestDataFactory.sbdefinition(sbd_id=None).model_dump_json()
 SBDEFINITION_WITHOUT_METADATA_JSON = TestDataFactory.sbdefinition(
     without_metadata=True
 ).model_dump_json()
 
-VALID_PROJECT_WITHOUT_ID_JSON = TestDataFactory.project(prj_id=None).model_dump_json()
-
-# proposal entry
-PAYLOAD_SUCCESS = TestDataFactory.email_payload()
-PAYLOAD_CONNECT_FAIL = TestDataFactory.email_payload("connectfail@example.com", "PRSL999")
-PAYLOAD_BAD_TO = TestDataFactory.email_payload("badto@example.com", "PRSLBAD")
-PAYLOAD_GENERIC_FAIL = TestDataFactory.email_payload("genericfail@example.com", "GENERICFAIL")
 REVIEWERS = json.loads(load_string_from_file("get_reviewers.json"))

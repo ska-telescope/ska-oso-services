@@ -1,6 +1,6 @@
 {
   "interface": "https://schema.skao.int/ska-oso-pdm-sbd/0.1",
-  "sbd_id": "sbd-m36afbuk-20260203-633645749524785",
+  "sbd_id": "sbd-t0001beams",
   "telescope": "ska_low",
   "observing_constraints": {
     "altitude": {

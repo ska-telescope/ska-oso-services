@@ -14,10 +14,20 @@ data:
   LOW_ITF_TMDATA: {{ .Values.global.oso.low_itf_tmdata | quote }}
   LOW_LAYOUT_TMDATA: {{ .Values.global.oso.low_layout_tmdata | quote }}
   LOW_LAYOUT_PATH: {{ .Values.global.oso.low_layout_path | quote }}
+  ENGINEERING_API_ENABLED: {{ .Values.rest.engineeringApiEnabled | quote }}
+  USER_PORTAL_BASE_URL: {{ if .Values.pipeline_test_deployment }}{{ printf "http://%s-user-portal-mock:4010" (include "ska-oso-services.resource-name" .) | quote }}{{ else }}{{ .Values.rest.userPortalBaseUrl | quote }}{{ end }}
+  USER_PORTAL_TIMEOUT: {{ .Values.rest.userPortalTimeout | quote }}
+  USER_PORTAL_TOKEN_URL: {{ if .Values.pipeline_test_deployment }}{{ printf "http://%s-iam-mock:4010/token" (include "ska-oso-services.resource-name" .) | quote }}{{ else }}{{ .Values.rest.userPortalTokenUrl | quote }}{{ end }}
+  USER_PORTAL_CLIENT_ID: {{ .Values.rest.userPortalClientId | quote }}
+  USER_PORTAL_TOKEN_SCOPE: {{ .Values.rest.userPortalTokenScope | quote }}
+  USER_PORTAL_TOKEN_AUDIENCE: {{ .Values.rest.userPortalTokenAudience | quote }}
+  PHT_GROUP_BASE: {{ .Values.rest.groupNames.base | quote }}
+  PHT_GROUP_COI_SUFFIX: {{ .Values.rest.groupNames.coiSuffix | quote }}
+  PHT_GROUP_PI_SUFFIX: {{ .Values.rest.groupNames.piSuffix | quote }}
+  PHT_GROUP_CHAIR_SUFFIX: {{ .Values.rest.groupNames.chairSuffix | quote }}
   {{- with .Values.rest.simbadServers }}
   SIMBAD_SERVERS: {{ join "," . | quote }}
   {{- end }}
   {{- with .Values.global.oso.osd_tmdata }}
   OSD_TMDATA: {{ join "," . | quote }}
   {{- end }}
-  ENGINEERING_API_ENABLED: {{ .Values.rest.engineeringApiEnabled | quote }}

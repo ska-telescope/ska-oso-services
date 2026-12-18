@@ -463,7 +463,7 @@ class TestProjectObsBlockGenerateSBDefinitions:
         uow_mock.prjs.get.side_effect = ODANotFound(identifier=prj_id)
 
         resp = client.post(
-            f"{PRJS_API_URL}/{prj_id}/obs-block-00001/generateSBDefinitions",
+            f"{PRJS_API_URL}/{prj_id}/ob-t00001/generateSBDefinitions",
         )
 
         assert resp.status_code == HTTPStatus.NOT_FOUND
@@ -476,11 +476,11 @@ class TestProjectObsBlockGenerateSBDefinitions:
         uow_mock.prjs.get.return_value = project
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001/generateSBDefinitions",
+            f"{PRJS_API_URL}/{project.prj_id}/ob-t00001/generateSBDefinitions",
         )
 
         assert resp.status_code == HTTPStatus.NOT_FOUND
-        assert resp.json()["detail"] == "Observing Block 'obs-block-00001' not found in Project"
+        assert resp.json()["detail"] == "Observing Block 'ob-t00001' not found in Project"
 
     def test_prjs_post_ob_generate_sbd_oda_error(self, client_with_uow_mock):
         """ """
@@ -489,7 +489,7 @@ class TestProjectObsBlockGenerateSBDefinitions:
 
         with pytest.raises(IOError):
             resp = client.post(
-                f"{PRJS_API_URL}/prj-123/obs-block-00001/generateSBDefinitions",
+                f"{PRJS_API_URL}/prj-123/ob-t00001/generateSBDefinitions",
             )
 
             assert resp.json()["detail"] == "OSError('test error')"
@@ -594,12 +594,12 @@ class TestCalibratorSweepSBDefinition:
         uow_mock.prjs.get.return_value = project
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001/generateCalibratorSweepSBDefinition",
+            f"{PRJS_API_URL}/{project.prj_id}/ob-t00001/generateCalibratorSweepSBDefinition",
             json=self.CAL_SWEEP_INPUT,
         )
 
         assert resp.status_code == HTTPStatus.NOT_FOUND
-        assert resp.json()["detail"] == "Observing Block 'obs-block-00001' not found in Project"
+        assert resp.json()["detail"] == "Observing Block 'ob-t00001' not found in Project"
 
     def test_cal_sweep_oda_error(self, client_with_uow_mock):
         """An ODA error should propagate as a 500."""
@@ -725,12 +725,12 @@ class TestFrequencySweepSBDefinition:
         uow_mock.prjs.get.return_value = project
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001/generateFrequencySweepSBDefinition",
+            f"{PRJS_API_URL}/{project.prj_id}/ob-t00001/generateFrequencySweepSBDefinition",
             json=self.FREQ_SWEEP_INPUT,
         )
 
         assert resp.status_code == HTTPStatus.NOT_FOUND
-        assert resp.json()["detail"] == "Observing Block 'obs-block-00001' not found in Project"
+        assert resp.json()["detail"] == "Observing Block 'ob-t00001' not found in Project"
 
     def test_frequency_sweep_requires_target_name_or_ra_dec(self, client_with_uow_mock):
         client, uow_mock = client_with_uow_mock
@@ -867,13 +867,12 @@ class TestBasicCommissioningSBDefinition:
         uow_mock.prjs.get.return_value = project
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001"
-            "/generateBasicCommissioningSBDefinition",
+            f"{PRJS_API_URL}/{project.prj_id}/ob-t00001/generateBasicCommissioningSBDefinition",
             json=self.BASIC_COMMISSIONING_INPUT,
         )
 
         assert resp.status_code == HTTPStatus.NOT_FOUND
-        assert resp.json()["detail"] == "Observing Block 'obs-block-00001' not found in Project"
+        assert resp.json()["detail"] == "Observing Block 'ob-t00001' not found in Project"
 
     def test_basic_commissioning_requires_target_name_or_ra_dec(self, client_with_uow_mock):
         client, uow_mock = client_with_uow_mock
@@ -1033,12 +1032,12 @@ class TestSurveySBDefinition:
         mock_load_pointings.return_value = []
 
         resp = client.post(
-            f"{PRJS_API_URL}/{project.prj_id}/obs-block-00001/generateGSMSurveySBDefinitions",
+            f"{PRJS_API_URL}/{project.prj_id}/ob-t00001/generateGSMSurveySBDefinitions",
             json=self.SURVEY_INPUT,
         )
 
         assert resp.status_code == HTTPStatus.NOT_FOUND
-        assert resp.json()["detail"] == "Observing Block 'obs-block-00001' not found in Project"
+        assert resp.json()["detail"] == "Observing Block 'ob-t00001' not found in Project"
 
     @mock.patch("ska_oso_services.odt.api.prjs.load_pointings")
     def test_survey_oda_error(self, mock_load_pointings, client_with_uow_mock):

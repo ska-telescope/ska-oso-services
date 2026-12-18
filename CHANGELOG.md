@@ -6,6 +6,48 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 Unreleased
 **********
+* Adds APIs for invitations, e.g. POST /pht/prsl/prp-1/invites
+* Adds GET /pht/prsls/{prsl_id}/members, listing everyone in the proposal's User Portal groups with their access level (``has_write``, ``is_admin``)
+* [BREAKING] Re-writes PHT permissions enforcement to be based on Indigo IAM group memberships.
+* [BREAKING] S3 file uploads are now scoped per-proposal.
+* [BREAKING] User Portal calls authenticate with an OAuth2 client-credentials grant. ``USER_PORTAL_TOKEN_URL``,
+  ``USER_PORTAL_CLIENT_ID``, ``USER_PORTAL_CLIENT_SECRET``, ``USER_PORTAL_TOKEN_SCOPE`` and ``USER_PORTAL_TOKEN_AUDIENCE``
+  are required. The chart takes the client secret from Vault (``PHT_USER_PORTAL_CLIENT_SECRET``) and defaults the
+  rest for non-production (staging Indigo, the non-production client ID, the ``portal:*`` scopes for the routes we
+  call, and audience ``test:portal``).
+  ``USER_PORTAL_API_KEY`` is removed.
+* Creating a proposal or panel sets up its User Portal groups before committing it to the ODA, so a portal
+  failure leaves nothing saved. The portal calls for each one are limited to 30s in all, answering 502 when
+  that runs out.
+* User Portal failures (unreachable, auth/scope problems, unexpected responses) are reported as HTTP 502;
+  a portal 404 or 409 about the caller's request is passed on as 404 or 409.
+* [BREAKING] Removes the unused MS Graph integration, the ``msal`` dependency and the ``OSO_CLIENT_SECRET`` setting.
+* Deprecated APIs, which clients such as the PHT UI should stop calling:
+
+  * Still working (their responses carry a ``Deprecation`` header, and a ``Link`` to the replacement):
+
+    * ``POST /pht/prsls/send-email/``: use ``POST /pht/prsls/{prsl_id}/invites``
+    * ``GET /pht/prsls/member/{email}``: use ``GET /pht/users/search?q=<email>``
+
+  * [BREAKING] Removed, answering 404 Not Found, as the ODA no longer stores proposal access records:
+
+    * ``POST /pht/proposal-access/create``: use ``POST /pht/prsls/{prsl_id}/invites``
+    * ``GET /pht/proposal-access/user``: use ``GET /pht/prsls/mine``
+    * ``GET /pht/proposal-access/{prsl_id}``: use ``GET /pht/prsls/{prsl_id}/members``
+    * ``PUT /pht/proposal-access/user/{access_id}``: no replacement yet for changing a member's access
+
+  * [BREAKING] Disabled, answering 501 Not Implemented:
+
+    * ``PUT /pht/panels/{panel_id}`` and ``POST /pht/panels/assignments``, until reviewer access is redesigned:
+      assigning a reviewer does not yet give them access to the panel.
+    * ``GET /pht/report/``
+    * ``GET /pht/reviewers``
+* [BREAKING] ``POST /pht/prsls/{prsl_id}/invites`` invites each address independently and returns 200 with the
+  created ``invites`` and a ``failed`` list, rather than stopping at the first failure. At most 100 per request.
+* ``POST /pht/panels/generate`` creates the User Portal groups for each new panel.
+* [BREAKING] ``POST /pht/panels/create`` adds the panel's ``sci_reviewers`` and ``tech_reviewers`` to the panel's
+  User Portal group, which gives them access, and no longer saves them on the panel in the ODA.
+* Members of a panel can download the documents of proposals assigned to that panel.
 
 18.2.0
 ******

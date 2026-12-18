@@ -1,6 +1,5 @@
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
-from unittest import mock
 
 import pytest
 
@@ -157,16 +156,13 @@ class TestGetArrayClass:
 
 
 class TestProposalReportJoins:
-    @mock.patch("ska_oso_services.pht.service.report_processing.get_pi_office_location")
-    def test_join_proposals_panels_reviews_decisions(self, mock_get_pi_office_location):
-        mock_get_pi_office_location.return_value = "Test Office A"
-
-        proposal1 = TestDataFactory.complete_proposal(prsl_id="prp-tjoin01test")
-        proposal2 = TestDataFactory.complete_proposal(prsl_id="prp-tjoin02test")
+    def test_join_proposals_panels_reviews_decisions(self):
+        proposal1 = TestDataFactory.complete_proposal(prsl_id="prp-tj01n01test")
+        proposal2 = TestDataFactory.complete_proposal(prsl_id="prp-tj01n02test")
 
         panel = TestDataFactory.panel(
             reviewer_id=REVIEWERS["sci_reviewers"][0]["id"],
-            panel_id="pnl-tjoin01test",
+            panel_id="pnl-tj01n01test",
             prsl_id_1=proposal1.prsl_id,
             prsl_id_2=proposal2.prsl_id,
         )
@@ -176,7 +172,7 @@ class TestProposalReportJoins:
         reviews = TestDataFactory.reviews(
             prsl_id=proposal1.prsl_id,
             reviewer_id=REVIEWERS["sci_reviewers"][0]["id"],
-            review_id="rvw-tjoin01test",
+            review_id="rvw-tj01n01test",
         )
 
         rows = join_proposals_panels_reviews_decisions(
@@ -194,9 +190,5 @@ class TestProposalReportJoins:
         assert rows[0].review_id == reviews.review_id
         assert rows[0].prsl_id == decision.prsl_id
 
-        assert rows[0].location == "Test Office A"
-        assert rows[1].location == "Test Office A"
-
-        assert mock_get_pi_office_location.call_count == 2
-        mock_get_pi_office_location.assert_any_call(proposal1)
-        mock_get_pi_office_location.assert_any_call(proposal2)
+        assert rows[0].location == "DEFAULT OFFICE LOCATION"
+        assert rows[1].location == "DEFAULT OFFICE LOCATION"

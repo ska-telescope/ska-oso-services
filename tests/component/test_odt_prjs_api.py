@@ -80,7 +80,8 @@ class TestLinkingSBDefinitions:
     def test_inconsistent_ob_ref_raises_error(self, authrequests, test_project):
         response = authrequests.post(
             f"{ODT_URL}/prjs/{test_project.prj_id}/{test_project.obs_blocks[0].obs_block_id}/sbds",
-            data=json.dumps({"telescope": "ska_mid", "ob_ref": "different-ob"}),
+            # A valid OB ID, but not the one in the URL
+            data=json.dumps({"telescope": "ska_mid", "ob_ref": mint_skuid(EntityType.OB)}),
             headers={"Content-type": "application/json"},
         )
 

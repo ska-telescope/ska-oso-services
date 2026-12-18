@@ -2,45 +2,57 @@ import logging
 from typing import Annotated
 
 from fastapi import APIRouter
-from ska_aaa_authhelpers.auth_context import AuthContext
 from ska_aaa_authhelpers.roles import Role
 from ska_db_oda.postgres import TABLES
+from ska_db_oda.repository.domain import ODANotFound
 from ska_oso_pdm import PanelReview
 from sqlalchemy import select
 
 from ska_oso_services.common import oda
-from ska_oso_services.common.auth import Permissions, Scope
+from ska_oso_services.common.auth import Scope
 from ska_oso_services.common.error_handling import (
     BadRequestError,
+    DuplicateError,
     NotFoundError,
     UnprocessableEntityError,
 )
-from ska_oso_services.pht.models.domain import PrslRole
+from ska_oso_services.pht.service.security import Security, SecurityService
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/reviews", tags=["PMT API - Reviews"])
 
 
+def _refuse_moving(stored: PanelReview, review: PanelReview) -> None:
+    """Permission is checked against a stored review's links, so a save must keep them."""
+    for field in ("reviewer_id", "panel_id", "prsl_id"):
+        if getattr(review, field) != getattr(stored, field):
+            raise UnprocessableEntityError(detail=f"A review's {field} cannot be changed.")
+
+
 @router.post("/create", summary="Create a new Review")
 def create_review(
     reviews: PanelReview,
-    auth: Annotated[
-        AuthContext,
-        Permissions(
-            roles={Role.SW_ENGINEER, Role.OPS_PROPOSAL_ADMIN},
+    security: Annotated[
+        SecurityService,
+        Security(
+            roles={Role.ANY},
             scopes={Scope.PHT_READWRITE},
         ),
     ],
 ) -> str:
-    """
-    Creates a new Review in the ODA
-    """
-
-    logger.debug("POST REVIEW create")
-
+    security.reviews.allowed_to_create(reviews)
     try:
         with oda.uow() as uow:
+            # add() would overwrite a stored review with this ID
+            # TODO: This becomes unecessary once the ODA supports explicit create() API
+            try:
+                uow.rvws.get(reviews.review_id)
+            except ODANotFound:
+                pass  # New ID, safe to continue
+            else:
+                raise DuplicateError(detail=f"{reviews.review_id!r} already exists")
+
             stmt = select(TABLES.reviews).where(
                 TABLES.reviews.c.prsl_fk == reviews.prsl_id,
                 TABLES.reviews.c.kind == reviews.review_type.kind,
@@ -51,36 +63,35 @@ def create_review(
 
             if existing_rvw and existing_rvw.metadata.version == 1:
                 return existing_rvw.review_id
-            created_review = uow.rvws.add(reviews, auth.user_id)
+            created_review = uow.rvws.add(reviews, security.auth.user_id)
             uow.commit()
         return created_review.review_id
     except ValueError as err:
         logger.exception("ValueError when adding Review to the ODA: %s", err)
         raise BadRequestError(
-            detail=f"Failed when attempting to create a Review: '{err.args[0]}'",
+            detail=f"Failed when attempting to create a Review: '{err.args[0]}'"
         ) from err
 
 
 @router.get(
     "/{review_id}",
     summary="Retrieve an existing Review",
-    dependencies=[
-        Permissions(
-            roles=[
-                Role.SW_ENGINEER,
-                Role.OPS_REVIEWER_SCIENCE,
-                Role.OPS_REVIEWER_TECHNICAL,
-            ],
-            scopes=[Scope.PHT_READ],
-        )
-    ],
 )
-def get_review(review_id: str) -> PanelReview:
+def get_review(
+    review_id: str,
+    security: Annotated[
+        SecurityService,
+        Security(roles={Role.ANY}, scopes={Scope.PHT_READ, Scope.PHT_READWRITE}),
+    ],
+) -> PanelReview:
     logger.debug("GET Review review_id: %s", review_id)
 
     with oda.uow() as uow:
-        Review = uow.rvws.get(review_id)
-    return Review
+        review = uow.rvws.get(review_id)
+    if not review:
+        raise NotFoundError(detail=f"Review not found: {review_id}")
+    security.reviews.allowed_to_view(review)
+    return review
 
 
 @router.get(
@@ -88,31 +99,21 @@ def get_review(review_id: str) -> PanelReview:
     summary="Get a list of Reviews created by a user",
 )
 def get_reviews_for_user(
-    auth: Annotated[
-        AuthContext,
-        Permissions(
+    security: Annotated[
+        SecurityService,
+        Security(
             roles={Role.ANY},
             scopes={Scope.PHT_READ},
         ),
     ],
 ) -> list[PanelReview]:
-    """
-    Retrieves the Reviews for the given user ID from the
-    underlying data store, if available
-    """
-
-    logger.debug("GET Review LIST query for the user: %s", auth.user_id)
-    groups = getattr(auth, "groups", set())
-
-    has_role = Role.SW_ENGINEER in getattr(auth, "roles", set())
-    has_group = PrslRole.OPS_PROPOSAL_ADMIN in groups or PrslRole.OPS_REVIEW_CHAIR in groups
-
+    logger.debug("GET Review LIST query for the user: %s", security.auth.user_id)
     with oda.uow() as uow:
-        if has_group or has_role:
-            return uow.rvws.query(select(TABLES.reviews))
-        else:
-            stmt = select(TABLES.reviews).where(TABLES.reviews.c.reviewer_id == auth.user_id)
-            return uow.rvws.query(stmt)
+        stmt = select(TABLES.reviews).where(TABLES.reviews.c.reviewer_id == security.auth.user_id)
+        reviews = uow.rvws.query(stmt)
+    for r in reviews:
+        security.reviews.allowed_to_view(r)
+    return reviews
 
 
 @router.put(
@@ -122,25 +123,11 @@ def get_reviews_for_user(
 def update_review(
     review_id: str,
     review: PanelReview,
-    auth: Annotated[
-        AuthContext,
-        Permissions(
-            roles={
-                Role.SW_ENGINEER,
-                Role.OPS_REVIEWER_SCIENCE,
-                Role.OPS_REVIEWER_TECHNICAL,
-            },
-            scopes={Scope.PHT_READWRITE},
-        ),
+    security: Annotated[
+        SecurityService,
+        Security(roles={Role.ANY}, scopes={Scope.PHT_READWRITE}),
     ],
 ) -> PanelReview:
-    """
-    Updates a Review in the underlying data store.
-
-    :param review_id: identifier of the Review in the URL
-    :param review: Review object payload from the request body
-    :return: the updated Review object
-    """
     logger.debug("PUT Review - Attempting update for review_id: %s", review_id)
 
     # Ensure ID match
@@ -157,20 +144,11 @@ def update_review(
         existing = uow.rvws.get(review_id)
         if not existing:
             logger.info("Review not found for update: %s", review_id)
-            raise NotFoundError(detail="Review not found: {review_id}")
-
+            raise NotFoundError(detail=f"Review not found: {review_id}")
+        security.reviews.allowed_to_edit(existing)
+        _refuse_moving(existing, review)
         try:
-            # check that the user is the owner of the review or has SW_ENGINEER role
-            # TODO: update this with roles in 2 places
-            if existing.reviewer_id != auth.user_id and Role.SW_ENGINEER not in auth.roles:
-                logger.warning(
-                    "User %s attempted to update review %s owned by %s. Review not updated.",
-                    auth.user_id,
-                    review_id,
-                    existing.reviewer_id,
-                )
-                raise BadRequestError(detail="You do not have permission to update this review.")
-            updated_review = uow.rvws.add(review, auth.user_id)
+            updated_review = uow.rvws.add(review, security.auth.user_id)
             uow.commit()
             logger.info("Review %s updated successfully", review_id)
             return updated_review
@@ -178,5 +156,5 @@ def update_review(
         except ValueError as err:
             logger.error("Validation failed for Review %s: %s", review_id, err)
             raise BadRequestError(
-                detail="Validation error while saving Review: {err.args[0]}"
+                detail=f"Validation error while saving Review: {err.args[0]}"
             ) from err

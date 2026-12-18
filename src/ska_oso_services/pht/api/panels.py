@@ -1,9 +1,9 @@
 import logging
+from http import HTTPStatus
 from typing import Annotated, Union
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
 from ska_aaa_authhelpers import Role
-from ska_aaa_authhelpers.auth_context import AuthContext
 from ska_db_oda.postgres import TABLES
 from ska_oso_pdm.proposal.proposal import ProposalStatus
 from ska_oso_pdm.proposal_management.panel import Panel
@@ -11,7 +11,7 @@ from ska_ser_skuid import EntityType, mint_skuid
 from sqlalchemy import select
 
 from ska_oso_services.common import oda
-from ska_oso_services.common.auth import Permissions, Scope
+from ska_oso_services.common.auth import Scope
 from ska_oso_services.common.error_handling import UnprocessableEntityError
 from ska_oso_services.pht.models.schemas import PanelAssignResponse, PanelBatchCreateResult
 from ska_oso_services.pht.service.panel_operations import (
@@ -25,9 +25,32 @@ from ska_oso_services.pht.service.panel_operations import (
     group_proposals_by_science_category,
     set_removed_proposals_to_submitted,
 )
+from ska_oso_services.pht.service.security import Security, SecurityService
+from ska_oso_services.pht.service.security.facts import PanelID
+from ska_oso_services.pht.service.user_portal import UserPortalService
 from ska_oso_services.pht.utils.constants import PANEL_NAME_POOL, SV_NAME
 
 router = APIRouter(prefix="/panels", tags=["PMT API - Panel Management"])
+
+
+def _reviewer_access_not_designed() -> None:
+    """
+    Disables a route that assigns reviewers, because assignment doesn't yet give a
+    reviewer access. Access comes from panel groups in the token, and nothing adds
+    an assigned reviewer to them. Remove once the stakeholder design is settled.
+    """
+    # TODO: decide how a reviewer joins a panel's groups, then re-enable these routes
+    raise HTTPException(
+        status_code=HTTPStatus.NOT_IMPLEMENTED,
+        detail=(
+            "Assigning reviewers is disabled until reviewer access is redesigned: an "
+            "assigned reviewer would not be given access to the panel."
+        ),
+    )
+
+
+# Runs before the route's own dependencies and body, so neither is reached
+REVIEWER_ACCESS_NOT_DESIGNED = [Depends(_reviewer_access_not_designed)]
 
 logger = logging.getLogger(__name__)
 
@@ -36,24 +59,44 @@ logger = logging.getLogger(__name__)
     "/create",
     summary="Create a panel",
 )
-def create_panel(
+async def create_panel(
     param: Panel,
-    auth: Annotated[
-        AuthContext,
-        Permissions(
-            roles={Role.OPS_PROPOSAL_ADMIN, Role.SW_ENGINEER},
+    security: Annotated[
+        SecurityService,
+        Security(
+            roles={Role.ANY},
             scopes={Scope.PHT_READWRITE},
+            groups={SecurityService.PHT_ADMIN_GROUP},
         ),
     ],
+    portal: Annotated[UserPortalService, Depends(UserPortalService)],
 ) -> str:
     """This endpoint may not be needed in the future.
 
     The idea is to auto-generate panels and assign proposals.
+
+    A panel is a group of reviewers. Everyone named in ``sci_reviewers`` or
+    ``tech_reviewers`` (by user_id) becomes a member of the panel's group, which is what
+    gives them access. The panel is saved with both lists empty.
     """
     logger.debug("POST panel")
 
+    # TODO: Panel's separate sci_reviewers and tech_reviewers lists are from the old
+    # model, where the kind of review belonged to the reviewer. Now whether a panel does
+    # the science or the technical review of a proposal belongs to the panel-proposal
+    # assignment (a join table in the ODA, to be built), and the panel's members are
+    # simply its group's members. Until the PDM catches up, both lists only name members.
+    reviewer_ids = {r.reviewer_id for r in (*param.sci_reviewers, *param.tech_reviewers)}
+    param = param.model_copy(update={"sci_reviewers": [], "tech_reviewers": []})
+
     with oda.uow() as uow:
-        panel: Panel = uow.panels.add(param, auth.user_id)  # pylint: disable=no-member
+        panel: Panel = uow.panels.add(param, security.auth.user_id)  # pylint: disable=no-member
+        # Before the commit, so if the portal fails, leaving the UoW rolls the panel back
+        # rather than saving one without its groups or members
+        async with portal.deadline():
+            groups = await portal.create_panel_groups(PanelID(panel.panel_id), security.auth)
+            for reviewer_id in sorted(reviewer_ids):
+                await portal.create_membership(groups.read, reviewer_id, acting_as=security.auth)
         uow.commit()
 
     logger.info("Panel successfully created with ID %s", panel.panel_id)
@@ -64,14 +107,17 @@ def create_panel(
     "/assignments",
     summary="Assign proposals to panel",
     response_model=Union[str, list[PanelAssignResponse]],
+    deprecated=True,
+    dependencies=REVIEWER_ACCESS_NOT_DESIGNED,
 )
 def auto_assign_to_panel(
     param: str,
-    auth: Annotated[
-        AuthContext,
-        Permissions(
-            roles={Role.OPS_PROPOSAL_ADMIN, Role.SW_ENGINEER},
+    security: Annotated[
+        SecurityService,
+        Security(
+            roles={Role.ANY},
             scopes={Scope.PHT_READWRITE},
+            groups={SecurityService.PHT_ADMIN_GROUP},
         ),
     ],
 ) -> Union[str, list[PanelAssignResponse]]:
@@ -90,6 +136,11 @@ def auto_assign_to_panel(
         assign a proposal to. This will soon be a problem after the first
         cycle and when we get to multiple cycles as panels
         can span across cycles.
+
+    Disabled (501) until reviewer access is redesigned. It predates the model where a
+    panel is a generic group of reviewers and the kind of review (science or technical)
+    belongs to the panel-proposal assignment: it decides the kind from which of the
+    panel's reviewer lists a reviewer is on.
     """
 
     with oda.uow() as uow:
@@ -139,6 +190,8 @@ def auto_assign_to_panel(
 
                 # TODO: move the reviews and decison creation to a common function
                 # to be used here and the PUT endpoint.
+                # TODO: take the review kind from the panel-proposal assignment, not from
+                # which reviewer list (tech_reviewers, sci_reviewers) a reviewer is on
 
                 # Panel Decision for every proposal in the panel
                 for prsl_id in proposal_ids:
@@ -173,12 +226,12 @@ def auto_assign_to_panel(
                             )
                             updated_review_ids.append(rvw_ids)
 
-                persisted = uow.panels.add(sv_panel, auth.user_id)
+                persisted = uow.panels.add(sv_panel, security.auth.user_id)
 
                 uow.commit()
                 # ---------Set UNDER_REVIEW only for newly added proposals------
                 ensure_submitted_proposals_under_review(
-                    uow, auth, (a.prsl_id for a in sv_assignments_to_add)
+                    uow, security.auth, (a.prsl_id for a in sv_assignments_to_add)
                 )
                 logger.info(
                     "Updated existing Science Verification panel %s (added %d proposals)",
@@ -215,7 +268,7 @@ def auto_assign_to_panel(
 
             persisted, added_count, added_ids = assign_to_existing_panel(
                 uow=uow,
-                auth=auth,
+                auth=security.auth,
                 panel=panel,
                 proposals=proposals_for_name,
                 sci_reviewers=panel.sci_reviewers,
@@ -226,7 +279,7 @@ def auto_assign_to_panel(
 
         uow.commit()
         if ids_for_status:
-            ensure_submitted_proposals_under_review(uow, auth, ids_for_status)
+            ensure_submitted_proposals_under_review(uow, security.auth, ids_for_status)
         if skipped_missing:
             logger.warning(
                 "Skipped %d categories with no matching existing panel: %s",
@@ -242,17 +295,23 @@ def auto_assign_to_panel(
     "/generate",
     summary="Create a panel",
     response_model=Union[str, PanelBatchCreateResult],
+    deprecated=True,
 )
-def auto_create_panel(
-    auth: Annotated[
-        AuthContext,
-        Permissions(
-            roles={Role.OPS_PROPOSAL_ADMIN, Role.SW_ENGINEER},
+async def auto_create_panel(
+    security: Annotated[
+        SecurityService,
+        Security(
+            roles={Role.ANY},
             scopes={Scope.PHT_READWRITE},
+            groups={SecurityService.PHT_ADMIN_GROUP},
         ),
     ],
+    portal: Annotated[UserPortalService, Depends(UserPortalService)],
 ) -> Union[str, PanelBatchCreateResult]:
     """
+    Deprecated: this route will be removed in favour of a more general
+    panel-creation setup.
+
     Creates a list of panels for both Science Verification and Science Categories.
 
     - Ensure 1 Science Verification panel exists; if not, create it.
@@ -275,6 +334,7 @@ def auto_create_panel(
 
     with oda.uow() as uow:
         created_names: list[str] = []
+        created_ids: list[str] = []
 
         # --- Science Verification panel ---
         # check if SV panel exist, create if not
@@ -285,9 +345,10 @@ def auto_create_panel(
                 name=SV_NAME,
                 cycle="SKAO_2027_1",  # keep if this is a business rule for SV
             )
-            uow.panels.add(sv_panel, auth.user_id)
+            uow.panels.add(sv_panel, security.auth.user_id)
             logger.info("Science Verification panel created (panel_id=%s)", sv_panel.panel_id)
             created_names.append(SV_NAME)
+            created_ids.append(sv_panel.panel_id)
 
         # --- Science category panels ---
         for panel_name in PANEL_NAME_POOL:
@@ -304,8 +365,19 @@ def auto_create_panel(
                 # add cycle here if non-SV panels also require it:
                 # cycle="SKAO_2027_1",
             )
-            uow.panels.add(new_panel, auth.user_id)
+            uow.panels.add(new_panel, security.auth.user_id)
             created_names.append(panel_name)
+            created_ids.append(new_panel.panel_id)
+
+        # Access to a panel comes from its groups, so every new panel needs them. They're
+        # created before the commit: if one fails, leaving the UoW rolls back every new
+        # panel, so a retry creates them all afresh rather than skipping groupless ones.
+        # TODO: Have the frontend send the pnl SKUIDs, so that after a failure the client
+        # can retry with the same ones. Minting fresh SKUIDs here means a retry creates
+        # new groups and orphans the ones from the failed attempt.
+        for panel_id in created_ids:
+            async with portal.deadline():
+                await portal.create_panel_groups(PanelID(panel_id), security.auth)
 
         # Commit only if we created something
         if created_names:
@@ -318,26 +390,29 @@ def auto_create_panel(
         else:
             logger.info("No panels created; all already existed.")
 
-        # return the combined list of created panel names and count
-        return PanelBatchCreateResult(
-            created_count=len(created_names),
-            created_names=created_names,
-        )
+    # return the combined list of created panel names and count
+    return PanelBatchCreateResult(
+        created_count=len(created_names),
+        created_names=created_names,
+    )
 
 
 @router.get(
     "/{panel_id}",
     summary="Retrieve an existing panel by panel_id",
-    dependencies=[
-        Permissions(
-            roles=[Role.OPS_PROPOSAL_ADMIN, Role.SW_ENGINEER],
-            scopes=[Scope.PHT_READ],
-        )
-    ],
 )
-def get_panel_by_id(panel_id: str) -> Panel:
+def get_panel_by_id(
+    panel_id: str,
+    security: Annotated[
+        SecurityService,
+        Security(
+            roles={Role.ANY},
+            scopes={Scope.PHT_READ, Scope.PHT_READWRITE},
+        ),
+    ],
+) -> Panel:
     logger.debug("GET panel panel_id: %s", panel_id)
-
+    security.panels.allowed_to_view(panel_id)
     with oda.uow() as uow:
         panel = uow.panels.get(panel_id)
     logger.info("Panel retrieved successfully: %s", panel_id)
@@ -347,14 +422,16 @@ def get_panel_by_id(panel_id: str) -> Panel:
 @router.put(
     "/{panel_id}",
     summary="Update a panel",
+    deprecated=True,
+    dependencies=REVIEWER_ACCESS_NOT_DESIGNED,
 )
 def update_panel(
     panel_id: str,
     param: Panel,
-    auth: Annotated[
-        AuthContext,
-        Permissions(
-            roles={Role.OPS_PROPOSAL_ADMIN, Role.SW_ENGINEER},
+    security: Annotated[
+        SecurityService,
+        Security(
+            roles={Role.ANY},
             scopes={Scope.PHT_READWRITE},
         ),
     ],
@@ -365,9 +442,12 @@ def update_panel(
     - Removed proposals are set back to SUBMITTED (if not in an other panel)
     - Newly added proposals are set to UNDER REVIEW
     - Reviews/Decisions exist for all proposals in the panel (create if doesn't exist)
-    (Assumption: Only one technical reviewer for a panel for now. Hence,
-    only one technical review for each proposal in a panel is needed.)
 
+    Disabled (501) until reviewer access is redesigned. It predates the model where a
+    panel is a generic group of reviewers and the kind of review (science or technical)
+    belongs to the panel-proposal assignment: it decides the kind from which of the
+    panel's reviewer lists a reviewer is on, and saves those lists without giving the
+    reviewers access.
     """
     logger.debug("PUT panel")
     # ------------------------------------------------------------
@@ -375,6 +455,8 @@ def update_panel(
     # ------------------------------------------------------------
     if param.panel_id != panel_id:
         raise UnprocessableEntityError(detail="Panel ID in path and body do not match.")
+
+    security.panels.allowed_to_change_members(panel_id)
 
     with oda.uow() as uow:
         # --------------------------------------------------------
@@ -389,6 +471,10 @@ def update_panel(
         new_proposal_ids: set[str] = {
             pid for pid in (_to_prsl_id(x) for x in (param.proposals or [])) if pid
         }
+
+        # Proposals may only be changed by PHT admin
+        if new_proposal_ids != previous_proposal_ids:
+            security.panels.allowed_to_administer(panel_id)
 
         removed: set[str] = previous_proposal_ids - new_proposal_ids
 
@@ -458,7 +544,7 @@ def update_panel(
 
         # Only revert SAFE removals
         if safe_removed:
-            set_removed_proposals_to_submitted(uow, auth, safe_removed)
+            set_removed_proposals_to_submitted(uow, security.auth, safe_removed)
 
         # --------------------------------------------------------
         # 6. Persist the updated panel
@@ -478,6 +564,8 @@ def update_panel(
         # --------------------------------------------------------
         # 8. Ensure Technical reviews
         # --------------------------------------------------------
+        # TODO: here and in step 9, take the review kind from the panel-proposal
+        # assignment, not from which reviewer list a reviewer is on
         if param.tech_reviewers:
             for tech in param.tech_reviewers:
                 for prsl_id in new_proposal_ids:
@@ -511,7 +599,7 @@ def update_panel(
         if new_proposal_ids:
             ensure_submitted_proposals_under_review(
                 uow,
-                auth,
+                security.auth,
                 (p for p in new_proposal_ids),
             )
 
@@ -534,9 +622,10 @@ def update_panel(
     "/",
     summary="Get all panels matching the given query parameters",
     dependencies=[
-        Permissions(
-            roles=[Role.OPS_PROPOSAL_ADMIN, Role.SW_ENGINEER],
-            scopes=[Scope.PHT_READ],
+        Security(
+            roles={Role.ANY},
+            scopes={Scope.PHT_READ},
+            groups={SecurityService.PHT_ADMIN_GROUP},
         )
     ],
 )

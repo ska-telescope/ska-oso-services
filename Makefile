@@ -31,6 +31,7 @@ IMAGE_TO_TEST = $(CAR_OCI_REGISTRY_HOST)/$(strip $(OCI_IMAGE)):$(VERSION)
 K8S_CHART = ska-oso-services-umbrella
 
 K8S_CHART_PARAMS += \
+  --wait \
   --set ska-oso-services.pipeline_test_deployment=$(PIPELINE_TEST_DEPLOYMENT) \
   --set global.cluster_domain=$(CLUSTER_DOMAIN)
 
@@ -76,7 +77,7 @@ endif
 
 K8S_TEST_TEST_COMMAND = KUBE_NAMESPACE=$(KUBE_NAMESPACE) OSO_SERVICES_URL=$(OSO_SERVICES_URL) SKA_AUTH_AUDIENCE=test:pht uv run pytest ./tests/component --junitxml=build/reports/report.xml | tee pytest.stdout
 
-# Set python-test make target to run unit tests and not the component tests.
+# Set python-test make target to run unit tests only (component tests run in k8s-test).
 # Use ?= so CI jobs can override (e.g. PYTHON_TEST_FILE=tests/live/).
 PYTHON_TEST_FILE ?= tests/unit/
 

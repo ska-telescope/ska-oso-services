@@ -18,9 +18,9 @@ def _ns(**kw):
 
 class TestAssignToExistingPanel:
     def test_adds_only_new_proposals_and_overwrites_reviewers(self):
-        existing_assignment = _ns(prsl_id="prop-1")
+        existing_assignment = _ns(prsl_id="prp-1")
         panel = _ns(
-            panel_id="panel-1",
+            panel_id="pnl-1",
             name="Cosmology",
             proposals=[existing_assignment],
             sci_reviewers=["old-sci"],
@@ -28,16 +28,16 @@ class TestAssignToExistingPanel:
         )
 
         # incoming proposals: one duplicate, two new, and one invalid
-        p_dup = _ns(prsl_id="prop-1")
-        p_new1 = _ns(prsl_id="prop-2")
-        p_new2 = _ns(prsl_id="prop-3")
+        p_dup = _ns(prsl_id="prp-1")
+        p_new1 = _ns(prsl_id="prp-2")
+        p_new2 = _ns(prsl_id="prp-3")
         p_invalid = _ns()  # no prsl_id → ignored
 
         uow = mock.MagicMock()
         auth = _ns(user_id="user-123")
 
         persisted_panel = _ns(
-            panel_id="panel-1",
+            panel_id="pnl-1",
             name="Cosmology",
             proposals=[],
             sci_reviewers=["sci-1"],
@@ -56,16 +56,16 @@ class TestAssignToExistingPanel:
 
         assert persisted is persisted_panel
         assert added_count == 2
-        assert set(added_ids) == {"prop-2", "prop-3"}
+        assert set(added_ids) == {"prp-2", "prp-3"}
 
         # Panel mutation
         assert panel.sci_reviewers == ["sci-1"]
         assert panel.tech_reviewers == ["tec-1"]
         # proposals now include the existing + 2 new assignments
         prsl_ids_after = [getattr(x, "prsl_id", None) for x in (panel.proposals or [])]
-        assert prsl_ids_after.count("prop-1") == 1
-        assert "prop-2" in prsl_ids_after
-        assert "prop-3" in prsl_ids_after
+        assert prsl_ids_after.count("prp-1") == 1
+        assert "prp-2" in prsl_ids_after
+        assert "prp-3" in prsl_ids_after
 
         # Persisted once with correct args
         uow.panels.add.assert_called_once()
@@ -75,7 +75,7 @@ class TestAssignToExistingPanel:
 
     def test_none_reviewers_leave_as_is(self):
         panel = _ns(
-            panel_id="panel-2",
+            panel_id="pnl-2",
             name="Stars",
             proposals=[],
             sci_reviewers=["keep-sci"],
@@ -103,7 +103,7 @@ class TestAssignToExistingPanel:
 
     def test_empty_lists_clear_reviewers(self):
         panel = _ns(
-            panel_id="panel-3",
+            panel_id="pnl-3",
             name="Transients",
             proposals=[],
             sci_reviewers=["will-be-cleared"],
@@ -131,7 +131,7 @@ class TestAssignToExistingPanel:
 
     def test_skips_already_assigned_ids(self):
         panel = _ns(
-            panel_id="panel-4",
+            panel_id="pnl-4",
             name="Galaxy",
             proposals=[_ns(prsl_id="p1"), _ns(prsl_id="p2")],
             sci_reviewers=[],
@@ -160,7 +160,7 @@ class TestAssignToExistingPanel:
 
     def test_handles_none_proposals_gracefully(self):
         panel = _ns(
-            panel_id="panel-5",
+            panel_id="pnl-5",
             name="Dust",
             proposals=None,
             sci_reviewers=[],
@@ -292,25 +292,25 @@ class TestEnsureSubmittedProposalsUnderReview:
         auth = SimpleNamespace(user_id="test_user")
 
         p1 = SimpleNamespace(
-            prsl_id="prop-1",
+            prsl_id="prp-1",
             status=panels_api.ProposalStatus.SUBMITTED,
             user=auth.user_id,
         )
         p2 = SimpleNamespace(
-            prsl_id="prop-2",
+            prsl_id="prp-2",
             status=panels_api.ProposalStatus.UNDER_REVIEW,
             user=auth.user_id,
         )
 
-        # Only two unique lookups despite duplicate 'prop-1'
+        # Only two unique lookups despite duplicate 'prp-1'
         uow.prsls.get.side_effect = [p1, p2]
 
         ensure_submitted_proposals_under_review(
-            uow, auth, ["  prop-1  ", "prop-2", "prop-1", "", "   "]
+            uow, auth, ["  prp-1  ", "prp-2", "prp-1", "", "   "]
         )
 
         # Lookups only for unique, non-blank IDs in order of first occurrence
-        assert [c.args[0] for c in uow.prsls.get.call_args_list] == ["prop-1", "prop-2"]
+        assert [c.args[0] for c in uow.prsls.get.call_args_list] == ["prp-1", "prp-2"]
 
         # Only the SUBMITTED proposal is written back with new status
         assert p1.status == panels_api.ProposalStatus.UNDER_REVIEW
@@ -319,13 +319,13 @@ class TestEnsureSubmittedProposalsUnderReview:
     def test_skips_when_already_under_review(self):
         """When proposal already UNDER_REVIEW."""
         uow = mock.MagicMock()
-        p = SimpleNamespace(prsl_id="prop-ur", status=panels_api.ProposalStatus.UNDER_REVIEW)
+        p = SimpleNamespace(prsl_id="prp-vr", status=panels_api.ProposalStatus.UNDER_REVIEW)
         uow.prsls.get.return_value = p
         user = "test_user"
-        ensure_submitted_proposals_under_review(uow, user, ["prop-ur"])
+        ensure_submitted_proposals_under_review(uow, user, ["prp-vr"])
 
         uow.prsls.add.assert_not_called()
-        uow.prsls.get.assert_called_once_with("prop-ur")
+        uow.prsls.get.assert_called_once_with("prp-vr")
 
     def test_ignores_blank_ids_entirely(self):
         """Blank/whitespace IDs are ignored (no repo calls)."""

@@ -6,8 +6,12 @@ from http import HTTPStatus
 from types import SimpleNamespace
 from unittest import mock
 
+import pytest
+from ska_aaa_authhelpers.roles import Role
+from ska_aaa_authhelpers.test_helpers import mint_test_token
 from ska_db_oda.repository.domain import ODANotFound
 
+from ska_oso_services.common.auth import Scope
 from tests.conftest import PHT_BASE_API_URL
 from tests.unit.util import TestDataFactory, assert_json_is_equal
 
@@ -15,6 +19,21 @@ REVIEWS_API_URL = f"{PHT_BASE_API_URL}/reviews"
 
 
 class TestReviewCreateAPI:
+    def setup_method(self):
+        # Patch Facts methods so that all create requests are allowed in unit API mocks
+        self.patch_member = mock.patch(
+            "ska_oso_services.pht.service.security.facts.Facts.is_member_of", return_value=True
+        )
+        self.patch_me = mock.patch(
+            "ska_oso_services.pht.service.security.facts.Facts.is_me", return_value=True
+        )
+        self.patch_member.start()
+        self.patch_me.start()
+
+    def teardown_method(self):
+        self.patch_member.stop()
+        self.patch_me.stop()
+
     @mock.patch("ska_oso_services.pht.api.reviews.oda.uow", autospec=True)
     def test_create_review_creates_new_success(self, mock_oda, client):
         """
@@ -25,6 +44,7 @@ class TestReviewCreateAPI:
         uow = mock.MagicMock()
         uow.rvws.query.return_value = []
         uow.rvws.add.return_value = review_obj
+        uow.rvws.get.side_effect = ODANotFound()  # a new review_id
         mock_oda.return_value.__enter__.return_value = uow
 
         resp = client.post(
@@ -53,6 +73,7 @@ class TestReviewCreateAPI:
 
         uow = mock.MagicMock()
         uow.rvws.query.return_value = [existing]
+        uow.rvws.get.side_effect = ODANotFound()  # a new review_id
         mock_oda.return_value.__enter__.return_value = uow
 
         resp = client.post(
@@ -83,6 +104,7 @@ class TestReviewCreateAPI:
         uow = mock.MagicMock()
         uow.rvws.query.return_value = [existing]
         uow.rvws.add.return_value = created
+        uow.rvws.get.side_effect = ODANotFound()  # a new review_id
         mock_oda.return_value.__enter__.return_value = uow
 
         resp = client.post(
@@ -97,6 +119,25 @@ class TestReviewCreateAPI:
         uow.commit.assert_called_once()
 
     @mock.patch("ska_oso_services.pht.api.reviews.oda.uow", autospec=True)
+    def test_create_review_with_an_existing_id_is_a_conflict(self, mock_oda, client):
+        """add() would overwrite the stored review, whoever it belongs to, so refuse."""
+        stored = TestDataFactory.reviews()
+        uow = mock.MagicMock()
+        uow.rvws.get.return_value = stored
+        mock_oda.return_value.__enter__.return_value = uow
+
+        resp = client.post(
+            f"{REVIEWS_API_URL}/create",
+            data=stored.model_dump_json(),
+            headers={"Content-Type": "application/json"},
+        )
+
+        assert resp.status_code == HTTPStatus.CONFLICT, resp.text
+        assert f"'{stored.review_id}' already exists" in resp.json()["detail"]
+        uow.rvws.get.assert_called_once_with(stored.review_id)
+        uow.rvws.add.assert_not_called()
+
+    @mock.patch("ska_oso_services.pht.api.reviews.oda.uow", autospec=True)
     def test_create_review_value_error_raises_bad_request(self, mock_oda, client):
         """
         Value Error during add()
@@ -104,6 +145,7 @@ class TestReviewCreateAPI:
         uow = mock.MagicMock()
         uow.rvws.query.return_value = []
         uow.rvws.add.side_effect = ValueError("mock-failure")
+        uow.rvws.get.side_effect = ODANotFound()  # a new review_id
         mock_oda.return_value.__enter__.return_value = uow
 
         resp = client.post(
@@ -128,7 +170,7 @@ class TestGetReviewAPI:
         """
         Ensure ODANotFound during get() raises NotFoundError (404).
         """
-        review_id = "prp-tmissing-9999"
+        review_id = "prp-tm1ss1ng9999"
 
         uow_mock = mock.MagicMock()
         uow_mock.rvws.get.side_effect = ODANotFound(identifier=review_id)
@@ -208,6 +250,64 @@ class TestGetReviewAPI:
 
         assert result.status_code == HTTPStatus.OK
         assert_json_is_equal(result.text, review_obj.model_dump_json())
+
+    @mock.patch("ska_oso_services.pht.api.reviews.oda.uow", autospec=True)
+    def test_update_review_forbidden_for_non_owning_reviewer(self, mock_uow, client):
+        """
+        Should return 403 if the caller is neither the assigned reviewer nor a
+        PHT admin. Science vs technical review type is not relevant here - the
+        rule is based purely on reviewer_id and panel/admin membership.
+        """
+        review_obj = TestDataFactory.reviews(reviewer_id="someone-else")
+        review_id = review_obj.review_id
+
+        uow_mock = mock.MagicMock()
+        uow_mock.rvws.get.return_value = review_obj
+        mock_uow.return_value.__enter__.return_value = uow_mock
+
+        # caller is a member of the panel (so they can view/GET it) but is not
+        # the reviewer this review is assigned to, and is not a PHT admin
+        non_owning_token = mint_test_token(
+            audience="test:pht",
+            roles=[Role.ANY],
+            scopes=[Scope.PHT_READWRITE],
+            groups=[f"app:pht:{review_obj.panel_id}"],
+        )
+
+        response = client.put(
+            f"{REVIEWS_API_URL}/{review_id}",
+            data=review_obj.model_dump_json(),
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {non_owning_token}",
+            },
+        )
+
+        assert response.status_code == HTTPStatus.FORBIDDEN
+        assert "reviewer" in response.json()["detail"]
+
+    @pytest.mark.parametrize(
+        "field, value",
+        [("reviewer_id", "someone-else"), ("panel_id", "pnl-t9"), ("prsl_id", "prp-t9")],
+    )
+    @mock.patch("ska_oso_services.pht.api.reviews.oda.uow", autospec=True)
+    def test_update_review_cannot_move_a_review(self, mock_uow, client, field, value):
+        """The stored review's author can't reassign it to another reviewer, panel or proposal."""
+        stored = TestDataFactory.reviews()
+        moved = stored.model_copy(update={field: value})
+        uow_mock = mock.MagicMock()
+        uow_mock.rvws.get.return_value = stored
+        mock_uow.return_value.__enter__.return_value = uow_mock
+
+        response = client.put(
+            f"{REVIEWS_API_URL}/{stored.review_id}",
+            data=moved.model_dump_json(),
+            headers={"Content-Type": "application/json"},
+        )
+
+        assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+        assert field in response.json()["detail"]
+        uow_mock.rvws.add.assert_not_called()
 
     @mock.patch("ska_oso_services.pht.api.reviews.oda.uow", autospec=True)
     def test_update_review_not_found(self, mock_uow, client):

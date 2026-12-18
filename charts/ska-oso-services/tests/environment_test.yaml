@@ -28,3 +28,40 @@ tests:
           of: ConfigMap
       - isAPIVersion:
           of: v1
+
+  - it: should configure the User Portal client-credentials grant against staging Indigo by default.
+    asserts:
+      - equal:
+          path: data.USER_PORTAL_TOKEN_URL
+          value: https://iam-1.staging.devx.skao.int/token
+      - equal:
+          path: data.USER_PORTAL_CLIENT_ID
+          value: 80e7100b-6ada-486a-b82c-8a159ddeda4d
+      - equal:
+          path: data.USER_PORTAL_TOKEN_SCOPE
+          value: "portal:users.read portal:groups.read portal:groups.write portal:invites.read portal:invites.write"
+      - equal:
+          path: data.USER_PORTAL_TOKEN_AUDIENCE
+          value: test:portal
+
+  - it: should use the configured User Portal token scope and audience.
+    set:
+      rest.userPortalTokenScope: "portal:users.read"
+      rest.userPortalTokenAudience: live:portal
+    asserts:
+      - equal:
+          path: data.USER_PORTAL_TOKEN_SCOPE
+          value: "portal:users.read"
+      - equal:
+          path: data.USER_PORTAL_TOKEN_AUDIENCE
+          value: live:portal
+
+  - it: should get tokens from the mock IAM in pipeline test deployments.
+    release:
+      name: test
+    set:
+      pipeline_test_deployment: true
+    asserts:
+      - equal:
+          path: data.USER_PORTAL_TOKEN_URL
+          value: http://ska-oso-services-test-iam-mock:4010/token

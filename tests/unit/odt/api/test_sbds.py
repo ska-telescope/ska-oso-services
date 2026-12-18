@@ -6,13 +6,12 @@ from http import HTTPStatus
 from unittest import mock
 
 import pytest
+from ska_db_oda.postgres.mapping import StatusLabel
 from ska_db_oda.repository.domain import ODANotFound
-from ska_oso_pdm.entity_status_history import SBDStatus
 
 from ska_oso_services.validation.model import ValidationIssue, ValidationIssueType
 from tests.conftest import ODT_BASE_API_URL
 from tests.unit.util import (
-    SBDEFINITION_WITHOUT_ID_JSON,
     VALID_MID_SBDEFINITION_JSON,
     TestDataFactory,
     assert_json_is_equal,
@@ -158,7 +157,7 @@ class TestSBDefinitionAPI:
 
         response = client.post(
             f"{SBDS_API_URL}",
-            data=SBDEFINITION_WITHOUT_ID_JSON,
+            data=VALID_MID_SBDEFINITION_JSON,
             headers={"Content-type": "application/json"},
         )
 
@@ -203,7 +202,7 @@ class TestSBDefinitionAPI:
         ]
         response = client.post(
             f"{SBDS_API_URL}",
-            data=SBDEFINITION_WITHOUT_ID_JSON,
+            data=VALID_MID_SBDEFINITION_JSON,
             headers={"Content-type": "application/json"},
         )
 
@@ -227,7 +226,7 @@ class TestSBDefinitionAPI:
         with pytest.raises(IOError):
             response = client.post(
                 f"{SBDS_API_URL}",
-                data=SBDEFINITION_WITHOUT_ID_JSON,
+                data=VALID_MID_SBDEFINITION_JSON,
                 headers={"Content-type": "application/json"},
             )
 
@@ -354,7 +353,7 @@ class TestSBDefinitionStatusUpdate:
         assert response.status_code == HTTPStatus.OK
         uow_mock.status.update_status.assert_called_once_with(
             entity_id="sbd-1234",
-            status=SBDStatus.READY,
+            status=StatusLabel.READY,
             updated_by=mock.ANY,
         )
         assert response.json()["status"] == "Ready"
@@ -385,7 +384,7 @@ class TestSBDefinitionStatusUpdate:
         assert response.status_code == HTTPStatus.OK
         uow_mock.status.update_status.assert_called_once_with(
             entity_id="sbd-1234",
-            status=SBDStatus.DRAFT,
+            status=StatusLabel.DRAFT,
             updated_by=mock.ANY,
         )
         assert response.json()["status"] == "Draft"
