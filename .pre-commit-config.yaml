@@ -18,22 +18,14 @@ repos:
           )|
           .drawio$
       - id: check-json
-  - repo: https://github.com/ambv/black
-    rev: 23.12.1
+  # Ruff replaces black, flake8 and isort, as in `make python-lint`. Its settings,
+  # including the line length and excluded paths, are in [tool.ruff] in pyproject.toml.
+  # Keep the rev in step with the ruff version in uv.lock.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.4
     hooks:
-      - id: black
+      - id: ruff-check
         files: ^(src/|tests/)
-        exclude: src/ska_oso_services/odt/generated
-  - repo: https://github.com/pycqa/flake8.git
-    rev: 7.0.0
-    hooks:
-      - id: flake8
+        args: [ --fix ]
+      - id: ruff-format
         files: ^(src/|tests/)
-        exclude: src/ska_oso_services/odt/generated
-  - repo: https://github.com/PyCQA/isort
-    rev: 5.13.2
-    hooks:
-      - id: isort
-        files: ^(src/|tests/)
-        exclude: src/ska_oso_services/odt/generated
-        args: [ "--profile", "black" ]

@@ -14,6 +14,15 @@ global:
     # OSD main from the CAR ("car:ost/ska-ost-osd?main#tmdata"). Set this to pin a commit
     # published to the CAR, e.g. ["car:ost/ska-ost-osd?~<commit SHA>#tmdata"]
     osd_tmdata: []
+    # The TMData source URL for the SKA Low ITF array station data. 
+    #Note: This data is not published to the CAR hence the gitlab:// URL.
+    # Set to an empty string to omit the ITF telescopes from the configuration.
+    low_itf_tmdata: "gitlab://gitlab.com/ska-telescope/aiv/ska-low-itf?main#tmdata"
+    # The TMData source URL for the SKA Low layout, which holds the SKA Low station labels,
+    # e.g. S8-1 for station 345. Set to an empty string to label the stations by their ids.
+    low_layout_tmdata: "car:ska-telmodel-data?main#tmdata"
+    # The path of the SKA Low layout within the low_layout_tmdata source
+    low_layout_path: "instrument/ska1_low/layout/low-layout.json"
   oda:
     # These global values are used by the ska-db-oda rest server deployment to connect to the postgres instance
     # See RtD for more details.

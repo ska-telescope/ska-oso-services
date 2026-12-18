@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 Unreleased
 **********
+* Reports a SKA Low ITF environment that cannot be read from the ``LOW_ITF_TMDATA`` source, e.g. one whose
+  ``array.yaml`` names a station missing from its ``stations.yaml``, as a warning in the ``issues`` of the
+  ``GET /odt/configuration`` response, rather than only in the server log.
 * Adds APIs for invitations, e.g. POST /pht/prsl/prp-1/invites
 * Adds GET /pht/prsls/{prsl_id}/members, listing everyone in the proposal's User Portal groups with their access level (``has_write``, ``is_admin``)
 * [BREAKING] Re-writes PHT permissions enforcement to be based on Indigo IAM group memberships.
@@ -48,6 +51,14 @@ Unreleased
 * [BREAKING] ``POST /pht/panels/create`` adds the panel's ``sci_reviewers`` and ``tech_reviewers`` to the panel's
   User Portal group, which gives them access, and no longer saves them on the panel in the ODA.
 * Members of a panel can download the documents of proposals assigned to that panel.
+
+18.2.0
+******
+* Adds a `name`, e.g. `SKA Low`, and a `telescope_type` (`ska_mid` or `ska_low`) to each telescope in the `GET /odt/configuration` response.
+* Adds `expanded_receptors` to each subarray in the `GET /odt/configuration` response: a list of `{id, label}` for each receptor the subarray can use.
+* Adds the SKA Low ITFs in the `LOW_ITF_TMDATA` source as the `ska_low_itf_ci` and `ska_low_itf_em` telescopes in the `GET /odt/configuration` response.
+* Adds the SKA Mid ITF as the `ska_mid_itf` telescope in the `GET /odt/configuration` response. Until the OSD has a telescope for it, it has the `Mid_ITF` subarray, and the rest of the configuration, of SKA Mid. The `Mid_ITF` subarray is no longer listed for `ska_mid`.
+* Adds an `issues` list of validation warnings to the `GET /odt/configuration` response, e.g. ITF stations that are not in the OSD receptors of their subarray. 
 
 18.1.0
 ******

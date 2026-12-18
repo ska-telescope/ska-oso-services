@@ -11,6 +11,9 @@ data:
   PIPELINE_TESTS_DEPLOYMENT: {{ .Values.pipeline_test_deployment | quote }}
   SKA_AUTH_AUDIENCE: {{ .Values.rest.authAudiences | join "," | quote }}
   SDP_SCRIPT_TMDATA: {{ .Values.global.oso.sdp_tmdata }}
+  LOW_ITF_TMDATA: {{ .Values.global.oso.low_itf_tmdata | quote }}
+  LOW_LAYOUT_TMDATA: {{ .Values.global.oso.low_layout_tmdata | quote }}
+  LOW_LAYOUT_PATH: {{ .Values.global.oso.low_layout_path | quote }}
   ENGINEERING_API_ENABLED: {{ .Values.rest.engineeringApiEnabled | quote }}
   USER_PORTAL_BASE_URL: {{ if .Values.pipeline_test_deployment }}{{ printf "http://%s-user-portal-mock:4010" (include "ska-oso-services.resource-name" .) | quote }}{{ else }}{{ .Values.rest.userPortalBaseUrl | quote }}{{ end }}
   USER_PORTAL_TIMEOUT: {{ .Values.rest.userPortalTimeout | quote }}

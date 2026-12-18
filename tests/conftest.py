@@ -37,6 +37,14 @@ def pytest_configure():
         f"file://{os.path.join(os.path.dirname(__file__), 'tmdata')}",
     )
     os.environ.setdefault("OSD_TMDATA", OSD_TMDATA)
+    os.environ.setdefault(
+        "LOW_ITF_TMDATA",
+        f"file://{os.path.join(os.path.dirname(__file__), 'tmdata_itf')}",
+    )
+    os.environ.setdefault(
+        "LOW_LAYOUT_TMDATA",
+        f"file://{os.path.join(os.path.dirname(__file__), 'tmdata_layout')}",
+    )
 
 
 class FakeTokenProvider:
