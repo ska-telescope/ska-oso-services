@@ -14,6 +14,7 @@ from ska_telmodel_client import TMData
 
 from ska_oso_services.common.model import AppModel
 from ska_oso_services.settings import get_settings
+from ska_oso_services.validation.model import ValidationIssue, ValidationIssueType
 
 LOGGER = logging.getLogger(__name__)
 
@@ -44,7 +45,7 @@ def low_itf_tmdata() -> TMData | None:
     return TMData([tmdata_path], update=True) if tmdata_path else None
 
 
-def get_itf_subarrays() -> list[SubarrayDetail]:
+def get_itf_subarrays() -> tuple[list[SubarrayDetail], list[ValidationIssue]]:
     """
     Fetches the SKA Low ITF subarrays and their allowed stations from the TMData.
 
@@ -52,14 +53,14 @@ def get_itf_subarrays() -> list[SubarrayDetail]:
     stations.yaml is treated as an ITF environment, so new environments are
     picked up without a code change.
 
-    :return: A subarray for each ITF environment that could be parsed, or an
-        empty list if the LOW_ITF_TMDATA source is not set or the data could not
-        be retrieved.
+    :return: A subarray for each ITF environment that could be parsed, and a
+        warning for each that could not. Both are empty if the LOW_ITF_TMDATA
+        source is not set or the data could not be retrieved.
     """
     try:
         tmdata = low_itf_tmdata()
         if tmdata is None:
-            return []
+            return [], []
         keys = set(tmdata)
     except Exception:  # the TMData backends raise a wide range of errors
         LOGGER.warning(
@@ -67,7 +68,7 @@ def get_itf_subarrays() -> list[SubarrayDetail]:
             get_settings().low_itf_tmdata,
             exc_info=True,
         )
-        return []
+        return [], []
 
     environments = sorted(
         key.split("/")[0]
@@ -78,22 +79,38 @@ def get_itf_subarrays() -> list[SubarrayDetail]:
     )
 
     subarrays = []
+    issues = []
     for environment in environments:
         try:
             subarrays.append(_get_itf_subarray(tmdata, environment))
-        except Exception:  # one malformed environment should not hide the others
+        except Exception as err:  # one malformed environment should not hide the others
             LOGGER.warning(
                 "Unable to parse the SKA Low ITF '%s' environment from TMData. "
                 "It will be omitted from the configuration.",
                 environment,
                 exc_info=True,
             )
-    return subarrays
+            issues.append(
+                ValidationIssue(
+                    message=f"The '{environment}' environment in the SKA Low ITF TMData could "
+                    f"not be read ({type(err).__name__}: {err}), so its telescope has been "
+                    "omitted.",
+                    level=ValidationIssueType.WARNING,
+                )
+            )
+    return subarrays, issues
 
 
 def _get_itf_subarray(tmdata: TMData, environment: str) -> SubarrayDetail:
     array = tmdata[f"{environment}/{ARRAY_FILE}"].get_dict()["platform"]["array"]
     stations = tmdata[f"{environment}/{STATIONS_FILE}"].get_dict()["platform"]["stations"]
+
+    missing = [label for label in array["stations"] if label not in stations]
+    if missing:
+        raise ValueError(
+            f"the stations {missing} in {environment}/{ARRAY_FILE} are not in "
+            f"{environment}/{STATIONS_FILE}"
+        )
 
     return SubarrayDetail(
         name=array["name"],

@@ -38,8 +38,9 @@ def configuration_get() -> Configuration:
     configuration = configuration_from_osd()
     # The SKA Low station labels and ITF subarray details are added on each
     # request, so that a failure to retrieve them is retried on a later request.
-    itf_subarrays, issues = _itf_subarrays_with_telescopes(get_itf_subarrays())
-    issues += _stations_not_in_receptors(itf_subarrays)
+    itf_subarrays, issues = get_itf_subarrays()
+    itf_subarrays, unknown_issues = _itf_subarrays_with_telescopes(itf_subarrays)
+    issues += unknown_issues + _stations_not_in_receptors(itf_subarrays)
 
     return configuration.model_copy(
         update={

@@ -237,7 +237,7 @@ def test_configuration_get_reports_stations_not_in_osd_receptors():
 def test_configuration_get_does_not_duplicate_stations():
     detail = _detail_with_stations([1, 1, 2])
 
-    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=[detail]):
+    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=([detail], [])):
         response = configuration_get()
 
     assert _receptors(response, "ska_low_itf_ci") == [1, 2]
@@ -247,7 +247,7 @@ def test_configuration_get_does_not_duplicate_stations():
 def test_configuration_get_has_no_issues_when_stations_are_in_osd_receptors():
     detail = _detail_with_stations(_osd_low_itf_receptors())
 
-    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=[detail]):
+    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=([detail], [])):
         response = configuration_get()
 
     assert response.issues == []
@@ -263,7 +263,7 @@ def test_configuration_get_does_not_modify_cached_osd_configuration():
 def test_configuration_get_omits_an_itf_without_a_telescope_and_reports_it():
     detail = _detail_with_stations(_osd_low_itf_receptors(), name="SKA-Low-ITF-NEW")
 
-    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=[detail]):
+    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=([detail], [])):
         response = configuration_get()
 
     assert list(_telescopes(response)) == ["ska_mid", "ska_mid_itf", "ska_low"]
@@ -304,3 +304,16 @@ def _receptors(configuration, telescope_id):
 
 def _expanded_receptors(configuration, telescope_id):
     return getattr(configuration, telescope_id).subarrays[0].expanded_receptors
+
+
+def test_configuration_get_reports_an_itf_environment_that_could_not_be_read():
+    issue = ValidationIssue(
+        message="The 'em' environment in the SKA Low ITF TMData could not be read",
+        level=ValidationIssueType.WARNING,
+    )
+
+    with mock.patch.object(configuration_api, "get_itf_subarrays", return_value=([], [issue])):
+        response = configuration_get()
+
+    assert response.ska_low_itf_em is None
+    assert response.issues == [issue]

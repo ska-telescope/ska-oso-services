@@ -6,6 +6,9 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 Unreleased
 **********
+* Reports a SKA Low ITF environment that cannot be read from the ``LOW_ITF_TMDATA`` source, e.g. one whose
+  ``array.yaml`` names a station missing from its ``stations.yaml``, as a warning in the ``issues`` of the
+  ``GET /odt/configuration`` response, rather than only in the server log.
 * Adds APIs for invitations, e.g. POST /pht/prsl/prp-1/invites
 * Adds GET /pht/prsls/{prsl_id}/members, listing everyone in the proposal's User Portal groups with their access level (``has_write``, ``is_admin``)
 * [BREAKING] Re-writes PHT permissions enforcement to be based on Indigo IAM group memberships.
