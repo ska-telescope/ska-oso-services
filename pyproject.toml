@@ -24,7 +24,7 @@ dependencies = [
     "python-dateutil>=2.9,<3.0",
     "ska-ser-logging>=0.4.3,<0.5.0",
     # If updating this, also remember to update the Helm dependency in the umbrella chart
-    "ska-db-oda>=30.0.0,<31.0.0",
+    "ska-db-oda>=31.0.0,<31.1.0",
     "pydantic>=2.13,<3.0",
     "pydantic-settings>=2.15,<3.0",
     "fastapi[standard]>=0.141.1,<1.0.0",

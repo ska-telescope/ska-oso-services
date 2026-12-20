@@ -2564,7 +2564,7 @@ wheels = [
 
 [[package]]
 name = "ska-db-oda"
-version = "30.0.0"
+version = "31.0.0"
 source = { registry = "https://artefact.skao.int/repository/pypi-internal/simple" }
 dependencies = [
     { name = "anyio" },
@@ -2574,13 +2574,12 @@ dependencies = [
     { name = "pydantic", extra = ["email"] },
     { name = "pydantic-settings" },
     { name = "requests" },
-    { name = "ska-ser-logging" },
     { name = "ska-ser-skuid" },
     { name = "sqlalchemy", extra = ["asyncio", "postgresql-psycopg"] },
 ]
-sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/30.0.0/ska_db_oda-30.0.0.tar.gz", hash = "sha256:6d524418da6c72c8f6a2331331694f7b910942221dcd884e69de0541aa2eae39", size = 255356, upload-time = "2026-12-10T10:43:36.74Z" }
+sdist = { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/31.0.0/ska_db_oda-31.0.0.tar.gz", hash = "sha256:00c5e34d5388c9362687753cdf12fb687b5641b21857888b06efdbe5d8aa8106", size = 263841, upload-time = "2026-12-18T17:36:46.319Z" }
 wheels = [
-    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/30.0.0/ska_db_oda-30.0.0-py3-none-any.whl", hash = "sha256:20964774ec9e64a1b8c48c37059339af3ec1a391c447df1fe7cbb975f7b46db6", size = 125186, upload-time = "2026-12-10T10:43:36.346Z" },
+    { url = "https://artefact.skao.int/repository/pypi-internal/packages/ska-db-oda/31.0.0/ska_db_oda-31.0.0-py3-none-any.whl", hash = "sha256:1f84425a49da28dff2e2431592da012f653d45615fd9d4715733af8d68a068b4", size = 126380, upload-time = "2026-12-18T17:36:45.968Z" },
 ]
 
 [[package]]
@@ -2640,7 +2639,7 @@ requires-dist = [
     { name = "python-dateutil", specifier = ">=2.9,<3.0" },
     { name = "python-gitlab", specifier = ">=8.6.0,<9.0.0" },
     { name = "ska-aaa-authhelpers", specifier = ">=2.0.2,<3.0.0" },
-    { name = "ska-db-oda", specifier = ">=30.0.0,<31.0.0" },
+    { name = "ska-db-oda", specifier = ">=31.0.0,<31.1.0" },
     { name = "ska-ost-osd", specifier = ">=8.0.0,<9.0.0" },
     { name = "ska-ser-logging", specifier = ">=0.4.3,<0.5.0" },
     { name = "ska-ser-skuid", specifier = ">=6.0.0,<7.0.0" },
